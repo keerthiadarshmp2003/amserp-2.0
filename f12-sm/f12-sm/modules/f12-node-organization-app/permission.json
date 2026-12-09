@@ -1,0 +1,12 @@
+[
+  {
+    "label": "Organization",
+    "systems": ["cms"],
+    "reference": "ORGANIZATION_MANAGE"
+  },
+  {
+    "label": "Organization New",
+    "systems": ["cms"],
+    "reference": "ORGANIZATION_NEW_MANAGE"
+  }
+]

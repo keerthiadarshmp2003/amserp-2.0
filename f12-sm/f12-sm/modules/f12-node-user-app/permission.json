@@ -1,0 +1,22 @@
+[
+  {
+    "label": "User",
+    "systems": ["cms"],
+    "reference": "CMS_ADMIN"
+  },
+  {
+    "label": "Employee",
+    "systems": ["cms"],
+    "reference": "EMPLOYEE_MANAGEMENT"
+  },
+  {
+    "label": "Role",
+    "systems": ["cms"],
+    "reference": "ROLE_MANAGEMENT"
+  },
+  {
+    "label": "App - User",
+    "systems": ["cms"],
+    "reference": "USER_MANAGEMENT"
+  }
+]

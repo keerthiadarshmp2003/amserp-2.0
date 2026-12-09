@@ -1,0 +1,53 @@
+import EndpointClass from "../../BaseEndpoint";
+
+class CreateStudyMaterial extends EndpointClass {
+  orgId: string = "";
+  title: string = "";
+  classId: string = "";
+  divisionId: string = "";
+  subjectId: string = "";
+  description: string = "";
+  status: boolean = false;
+
+  constructor() {
+    super("/diary/study-material", EndpointClass.METHODS.POST, true, []);
+  }
+
+  input(
+    orgId: string,
+    title: string,
+    status: boolean,
+    classId: string,
+    divisionId: string,
+    subjectId: string,
+    description: string
+  ) {
+    this.orgId = orgId;
+    this.title = title;
+    this.status = status;
+    this.classId = classId;
+    this.divisionId = divisionId;
+    this.subjectId = subjectId;
+    this.description = description;
+
+    this.set_input = true;
+  }
+
+  getInput() {
+    if (!this.requires_input) return null;
+
+    let data: object = {
+      oi: this.orgId,
+      t: this.title,
+      ia: this.status,
+      ci: this.classId,
+      di: this.divisionId,
+      s: this.subjectId,
+      d: this.description,
+    };
+
+    return data;
+  }
+}
+
+export default CreateStudyMaterial;

@@ -1,0 +1,83 @@
+<!doctype html>
+<html style="zoom: 0.55;" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml"
+    xmlns:o="urn:schemas-microsoft-com:office:office">
+
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="<%= font.include %>">
+    <title>FIXTURE</title>
+    <style type="text/css">
+    </style>
+</head>
+<body>
+   <div style=" margin: 0;
+           padding: 1cm 2cm;
+           color: black;
+           font-family: 'Montserrat', sans-serif;
+           font-size: 10pt;">
+       <header style=" height: 5cm;
+           position: running(header);">
+           <div class="headerSection" style=" display: -webkit-box;
+           -webkit-box-pack: justify;padding-top: .5cm;">
+               <div>
+                   <div style="float: left; margin-top: 20px;margin-left:5px;">
+                       <img style="width: 100px; height: 100px"
+                            src="<%= img %>"
+                            alt="Association">
+                   </div>
+                   <div style="float: left;  width: 550px; word-break: break-all;">
+                   <h2 style="margin-left: 35px;"><%= orgName %> </h2>
+                    <div style="margin-left: 35px;"><%= description %></div>
+                    <h3 style="margin-left: 35px;"><%= tournamentName %> Fixture</h3>
+                    <div style="margin-left: 35px;">Created Date : <%= today %></div>
+                       <br/>
+                   </div>
+               </div>
+               <div class="invoiceDetails" style="
+           font-size: 1em;
+           text-transform: none;padding-top: .5cm;">
+                   <p style="margin-top: 0;margin-left:50px;text-align:center;">
+                       <img style="width: 100px; height: 100px; float: right"
+                            src="<%= logoUrl %>">
+                   </p>
+               </div>
+           </div>
+       </header>
+
+       <main style="padding-top: .5cm;">
+           <table style="width: 100%;
+           border-collapse: collapse; text-align:center;border: 1px solid grey;">
+               <thead>
+               <tr style="text-align:center;">
+                   <th style="height: 1cm;border: 1px solid grey;font-weight:bold;">SL.NO
+                   </th>
+                   <th style="height: 1cm;border: 1px solid grey;font-weight:bold;">Participant Name/Team
+                   </th>
+                   <th style="height: 1cm;border: 1px solid grey;font-weight:bold;">Date
+                   </th>
+               </tr>
+               </thead>
+               <tbody>
+
+                       <% itemVal.forEach(function(val, index) { %>
+                       <tr style="height:40px;">
+                                       <td style="border: 1px solid grey;">
+                                           <%= index+1 %>
+                                       </td>
+                                       <td style="border: 1px solid grey;">
+                                          <%= val.userName  %>
+                                       </td>
+                                       <td style="border: 1px solid grey;">
+                                           <%= val.scheduledDay %>
+                                       </td>
+                                   </tr>
+                       <% }); %>
+               </tbody>
+           </table>
+       </main>
+   </div>
+</body>
+</html>

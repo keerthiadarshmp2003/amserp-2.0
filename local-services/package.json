@@ -1,0 +1,12 @@
+{
+  "name": "f12-sm-local-services",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local MongoDB, seeding, and health-check utilities for School Management System local development",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "mongodb": "^6.12.0",
+    "mongodb-memory-server": "^10.1.4",
+    "redis-memory-server": "^0.18.1"
+  }
+}

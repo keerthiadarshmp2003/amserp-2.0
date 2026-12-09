@@ -1,0 +1,34 @@
+# Dependencies & build outputs
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Module Federation build outputs (generated cleanly during npm run build)
+f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/public/mf/
+f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/public/mf/
+
+# Environment & credentials (NEVER commit secrets)
+.env
+.env.local
+.env*.local
+!.env.example
+credentials.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
+# Local workspace backups, archives, databases, and logs
+.local-backup/
+.local-data/
+.local-logs/
+.local-pids.json
+*.tar.gz
+logs/
+uploads/
+.vercel/
+.DS_Store
+Thumbs.db
