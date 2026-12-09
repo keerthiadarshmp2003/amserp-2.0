@@ -130,8 +130,12 @@ app.use('/post', postModule, (req, res) => {
 });*/
 
 mongoose.connect(process.env.DB_CONNECTION)
-    .then(() => {
+    .then(async () => {
         console.log('Successfully connected to MongoDB');
+        if (process.env.AUTO_SEED_DEMO === 'true' && process.env.IS_LOCAL_ENVIRONMENT === 'true') {
+            const { seedDemoData } = require('./seed-demo');
+            await seedDemoData(mongoose.connection.db);
+        }
     })
     .catch((err) => {
         console.error('Connection error', err);
