@@ -256,6 +256,211 @@ async function seedDemoData(db) {
     },
     { upsert: true }
   );
+  const studentDoc = await db.collection('students').findOne({ orgId: orgDoc.id, uniqueId: 'LOCAL-STU-001', deletedDate: null });
+
+  // 7. Subjects & Division-Subject-Teacher Links (for Teacher Mobile App)
+  const mathId = '77777777-7777-4777-8777-777777777771';
+  const engId = '77777777-7777-4777-8777-777777777772';
+  for (const s of [
+    { id: mathId, name: 'Mathematics', code: 'MATH101' },
+    { id: engId, name: 'English', code: 'ENG101' },
+  ]) {
+    await db.collection('subjects').updateOne(
+      { orgId: orgDoc.id, code: s.code, deletedDate: null },
+      {
+        $setOnInsert: {
+          id: s.id,
+          orgId: orgDoc.id,
+          name: s.name,
+          code: s.code,
+          isActive: true,
+          createdBy: adminUser.id,
+          createdDate: now,
+          deletedDate: null,
+        },
+      },
+      { upsert: true }
+    );
+  }
+  const mathDoc = await db.collection('subjects').findOne({ orgId: orgDoc.id, code: 'MATH101', deletedDate: null });
+
+  await db.collection('divisionsubjectteacherlinks').updateOne(
+    { orgId: orgDoc.id, divisionId: divDoc.id, teacherId: teacherUser.id, deletedDate: null },
+    {
+      $setOnInsert: {
+        id: '88888888-8888-4888-8888-888888888881',
+        orgId: orgDoc.id,
+        academicId: academicDoc.id,
+        academic: academicDoc._id,
+        classId: classDoc.id,
+        class: classDoc._id,
+        divisionId: divDoc.id,
+        division: divDoc._id,
+        subjectId: `${mathId},${engId}`,
+        teacherId: teacherUser.id,
+        teacher: teacherUser._id,
+        createdBy: adminUser.id,
+        createdDate: now,
+        deletedDate: null,
+      },
+    },
+    { upsert: true }
+  );
+
+  // 8. Sample Notice, Homework, Classwork & Attendance (for Teacher & Guardian Mobile Views)
+  await db.collection('notices').updateOne(
+    { orgId: orgDoc.id, id: '99999999-9999-4999-8999-999999999991' },
+    {
+      $setOnInsert: {
+        id: '99999999-9999-4999-8999-999999999991',
+        orgId: orgDoc.id,
+        academicYearId: academicDoc.id,
+        name: 'Welcome to Term 2026-27',
+        message: 'Classes for Grade 1 - A run Mon to Fri, 9:00 AM to 3:00 PM.',
+        priority: 'HIGH',
+        isActive: true,
+        isPublic: true,
+        reference: 'DIVISION',
+        classId: classDoc.id,
+        divisionId: divDoc.id,
+        teacher: teacherUser._id,
+        createdBy: teacherUser.id,
+        createdDate: now,
+        deletedDate: null,
+      },
+    },
+    { upsert: true }
+  );
+
+  const hwId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  await db.collection('homeworks').updateOne(
+    { orgId: orgDoc.id, id: hwId },
+    {
+      $setOnInsert: {
+        id: hwId,
+        orgId: orgDoc.id,
+        academicYearId: academicDoc.id,
+        title: 'Numbers 1 to 50 Practice',
+        description: 'Complete worksheet exercises 1 to 10 in your Maths notebook.',
+        subjectId: mathDoc.id,
+        subject: mathDoc._id,
+        dueDate: new Date(now.getTime() + 2 * 86400000).toISOString().slice(0, 10),
+        teacher: teacherUser._id,
+        reference: 'DIVISION',
+        classId: classDoc.id,
+        divisionId: divDoc.id,
+        isActive: true,
+        createdBy: teacherUser.id,
+        createdDate: now,
+        deletedDate: null,
+      },
+    },
+    { upsert: true }
+  );
+  const hwDoc = await db.collection('homeworks').findOne({ orgId: orgDoc.id, id: hwId });
+
+  await db.collection('homeworkstudentlinks').updateOne(
+    { orgId: orgDoc.id, homeworkId: hwDoc.id, studentId: studentDoc.id },
+    {
+      $setOnInsert: {
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+        orgId: orgDoc.id,
+        homeworkId: hwDoc.id,
+        homework: hwDoc._id,
+        subjectId: mathDoc.id,
+        subject: mathDoc._id,
+        studentId: studentDoc.id,
+        student: studentDoc._id,
+        classId: classDoc.id,
+        divisionId: divDoc.id,
+        dueDate: hwDoc.dueDate,
+        isCompleted: false,
+        addedBy: teacherUser._id,
+        createdBy: teacherUser.id,
+        createdDate: now,
+        deletedDate: null,
+      },
+    },
+    { upsert: true }
+  );
+
+  const cwId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1';
+  await db.collection('classworks').updateOne(
+    { orgId: orgDoc.id, id: cwId },
+    {
+      $setOnInsert: {
+        id: cwId,
+        orgId: orgDoc.id,
+        academicYearId: academicDoc.id,
+        title: 'Addition & Place Value Intro',
+        description: 'Practiced single-digit addition tables on the board.',
+        subjectId: mathDoc.id,
+        subject: mathDoc._id,
+        teacher: teacherUser._id,
+        reference: 'DIVISION',
+        classId: classDoc.id,
+        divisionId: divDoc.id,
+        isActive: true,
+        createdBy: teacherUser.id,
+        createdDate: now,
+        deletedDate: null,
+      },
+    },
+    { upsert: true }
+  );
+  const cwDoc = await db.collection('classworks').findOne({ orgId: orgDoc.id, id: cwId });
+
+  await db.collection('classworkstudentlinks').updateOne(
+    { orgId: orgDoc.id, classworkId: cwDoc.id, studentId: studentDoc.id },
+    {
+      $setOnInsert: {
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+        orgId: orgDoc.id,
+        classworkId: cwDoc.id,
+        classwork: cwDoc._id,
+        subjectId: mathDoc.id,
+        subject: mathDoc._id,
+        studentId: studentDoc.id,
+        student: studentDoc._id,
+        classId: classDoc.id,
+        divisionId: divDoc.id,
+        isCompleted: true,
+        addedBy: teacherUser._id,
+        createdBy: teacherUser.id,
+        createdDate: now,
+        deletedDate: null,
+      },
+    },
+    { upsert: true }
+  );
+
+  const todayStr = now.toISOString().slice(0, 10);
+  await db.collection('attendances').updateOne(
+    { orgId: orgDoc.id, divisionId: divDoc.id, dateVal: todayStr, deletedDate: null },
+    {
+      $setOnInsert: {
+        id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+        orgId: orgDoc.id,
+        classId: classDoc.id,
+        divisionId: divDoc.id,
+        dateVal: todayStr,
+        item: [
+          {
+            id: crypto.randomUUID(),
+            si: studentDoc.id,
+            n: 'Aarav Demo',
+            ip: true,
+            il: false,
+            r: '',
+          },
+        ],
+        createdBy: teacherUser.id,
+        createdDate: now,
+        deletedDate: null,
+      },
+    },
+    { upsert: true }
+  );
 
   console.log('[seedDemoData] Demo seed verified for organization shortCode: "local"');
 }

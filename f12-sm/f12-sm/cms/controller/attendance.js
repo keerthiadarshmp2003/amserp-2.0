@@ -25,7 +25,8 @@ const logger = new Logger(process.env.LOG_LEVEL);
 exports.markAttendance = async (req, res) => {
     try {
 
-        const orgData = await Organization.findOne({ id : req.user.orgId }).select('name');
+        const orgId = req.user.orgId;
+        const orgData = await Organization.findOne({ id : orgId }).select('name');
         let studentData = req.body.s;
         for (let i = 0; i < studentData.length; i++) {
             studentData[i].id = getUuid();

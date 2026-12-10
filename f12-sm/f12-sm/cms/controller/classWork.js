@@ -26,12 +26,12 @@ exports.addClasswork = async (req, res) => {
         const { orgId, id: userId } = req.user;
 
         const academicData = await Academics.findOne({ isActive : true, deletedDate : null, orgId : orgId }).select('id').sort({'createdDate' : -1});
+        const academicYearId = academicData.id;
 
         let [studentList, subjectData] = await Promise.all([
             await Student.find({ deletedDate : null, orgId : orgId, divisionId : divisionId, isActive : true, isWithdraw : false, academicYearId : academicYearId }).select('id _id firstName middleName lastName').populate('parent', 'firstName lastName phoneNumber'),
             await Subject.findOne({ deletedDate : null, orgId : orgId, id : subjectId }).select('id _id')
         ]);
-        const academicYearId = academicData.id;
         const currentDate = new Date(new Date().getTime() - (new Date().getTimezoneOffset() * 60000));
 
         let studentIds = '';
