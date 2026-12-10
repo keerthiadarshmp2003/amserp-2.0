@@ -16,6 +16,10 @@ export const MenuItem = [
 ];
 
 export const AdminMenuItem = [
-  { icon: Dashboard, text: "Dashboard", url: "/" },
+  ...MenuItem,
   { icon: School, text: "Schools", url: "/school" },
+];
+
+export const RestrictedMenuItem = [
+  { icon: Dashboard, text: "Portal Home", url: "/" },
 ];

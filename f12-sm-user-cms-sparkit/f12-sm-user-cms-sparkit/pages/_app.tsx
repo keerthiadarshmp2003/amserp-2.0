@@ -1,4 +1,4 @@
-import { AdminMenuItem, MenuItem } from "@/components/MenuItem";
+import { AdminMenuItem, MenuItem, RestrictedMenuItem } from "@/components/MenuItem";
 import RemoteDrawer from "@/components/RemoteService/RemoteDrawer";
 import store from "@/redux/store";
 import "@/styles/globals.css";
@@ -47,12 +47,28 @@ function ComponentWrapper({
 }) {
   const { data: sessionData }: any = useSession();
 
-  // const isAdmin = sessionData?.roles?.toString() === "SUPER_ADMIN";
-  const isAdmin = !true;
+  const roles: string[] = Array.isArray(sessionData?.roles)
+    ? sessionData.roles.map((r: any) => String(r).toUpperCase())
+    : [];
+  const orgRoles: string[] = Array.isArray(sessionData?.teacher)
+    ? sessionData.teacher.map((r: any) => String(r).toUpperCase())
+    : sessionData?.teacher
+    ? [String(sessionData.teacher).toUpperCase()]
+    : [];
+
+  const isSuperAdmin =
+    roles.includes("SUPER_ADMIN") || orgRoles.includes("SUPER_ADMIN");
+  const isSchoolAdmin = roles.includes("ADMIN") || orgRoles.includes("ADMIN");
+
+  const drawerMenu = isSuperAdmin
+    ? AdminMenuItem
+    : isSchoolAdmin
+    ? MenuItem
+    : RestrictedMenuItem;
 
   return (
     <RemoteDrawer
-      menuItem={isAdmin ? AdminMenuItem : MenuItem}
+      menuItem={drawerMenu}
       sessionTitle={"School Management"}
       title="School Management"
       isLoginPage={isLoginPage}

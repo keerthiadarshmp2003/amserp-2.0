@@ -31,8 +31,18 @@ class UserSession {
     required this.email,
   });
 
+  bool get isSuperAdmin => orgRole == 'SUPER_ADMIN';
+  bool get isAdmin => orgRole == 'ADMIN' || orgRole == 'STAFF';
   bool get isTeacher => orgRole == 'TEACHER';
   bool get isGuardian => orgRole == 'PARENT';
+
+  String get effectiveRoleLabel {
+    if (isSuperAdmin) return 'Super Admin';
+    if (isAdmin) return 'School Admin';
+    if (isTeacher) return 'Teacher';
+    if (isGuardian) return 'Guardian';
+    return orgRole.isEmpty ? 'Restricted User' : orgRole;
+  }
 
   Map<String, dynamic> toJson() => {
         'token': token,
@@ -134,17 +144,31 @@ class ApiClient {
     }
 
     final orList = data['or'];
-    String orgRole = '';
-    if (orList is List && orList.isNotEmpty) {
-      orgRole = orList.first.toString().toUpperCase();
-    } else if (orList is String) {
-      orgRole = orList.toUpperCase();
-    }
+    final orgRoles = orList is List
+        ? orList.map((e) => e.toString().trim().toUpperCase()).where((e) => e.isNotEmpty).toList()
+        : (orList is String && orList.trim().isNotEmpty
+            ? [orList.trim().toUpperCase()]
+            : <String>[]);
 
     final user = (data['u'] as Map?) ?? {};
-    final uRoles = user['r'];
-    if (orgRole.isEmpty && uRoles is List && uRoles.isNotEmpty) {
-      orgRole = uRoles.first.toString().toUpperCase();
+    final uRolesRaw = user['r'];
+    final uRoles = uRolesRaw is List
+        ? uRolesRaw.map((e) => e.toString().trim().toUpperCase()).where((e) => e.isNotEmpty).toList()
+        : <String>[];
+
+    String orgRole = '';
+    if (uRoles.contains('SUPER_ADMIN') || orgRoles.contains('SUPER_ADMIN')) {
+      orgRole = 'SUPER_ADMIN';
+    } else if (uRoles.contains('ADMIN') || orgRoles.contains('ADMIN') || orgRoles.contains('STAFF')) {
+      orgRole = 'ADMIN';
+    } else if (orgRoles.contains('TEACHER') || uRoles.contains('TEACHER')) {
+      orgRole = 'TEACHER';
+    } else if (orgRoles.contains('PARENT') || uRoles.contains('PARENT')) {
+      orgRole = 'PARENT';
+    } else if (orgRoles.isNotEmpty) {
+      orgRole = orgRoles.first;
+    } else if (uRoles.isNotEmpty) {
+      orgRole = uRoles.first;
     }
 
     final session = UserSession(

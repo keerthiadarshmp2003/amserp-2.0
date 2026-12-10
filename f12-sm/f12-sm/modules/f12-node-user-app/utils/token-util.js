@@ -105,7 +105,9 @@ exports.verifyOrganizationRole = async (req, res, next) => {
         user: userData._id,
         deletedDate: null
     }).select('id role roleId').exec();
-    const orgRole = orgLink?.role;
+    const orgRole = (orgLink?.role && orgLink.role.length > 0)
+        ? orgLink.role
+        : (Array.isArray(userData?.roles) && userData.roles.includes('SUPER_ADMIN') ? ['SUPER_ADMIN'] : undefined);
     const roleHandler = process.env.ROLE_HANDLER;
     if (roleHandler === 'db') {
         const roleId = [orgLink?.roleId]??[];

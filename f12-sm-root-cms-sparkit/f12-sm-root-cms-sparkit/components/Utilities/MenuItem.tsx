@@ -120,13 +120,15 @@ export const MenuItem = [
   },
 ];
 
-export const AdminMenuItem = [
-  { icon: Dashboard, text: "Dashboard", url: "/" },
-  { icon: School, text: "Schools", url: "/school" },
-];
+export const AdminMenuItem = MenuItem;
 
 export const TeacherMenuItem = [
   { icon: Dashboard, text: "Dashboard", url: "/" },
   { icon: RoomPreferences, text: "Divisions", url: "/division" },
   { icon: FileCopy, text: "Libraries", url: "/library" },
+  { icon: Person, text: "Profile", url: "/profile" },
+];
+
+export const GuardianMenuItem = [
+  { icon: Dashboard, text: "Guardian Portal", url: "/" },
 ];

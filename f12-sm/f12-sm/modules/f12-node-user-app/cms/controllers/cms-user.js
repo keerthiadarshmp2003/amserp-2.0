@@ -46,8 +46,9 @@ exports.loginUser = async (req, res) => {
         const user = await User.findOne({ phoneNumber: phone, roles: { $in: ['ADMIN', 'SUPER_ADMIN', 'STAFF', 'TEACHER', 'USER'] }, isActive: true }).
         select('id password mobile phoneNumber roles email').exec();
         if (user) {
-            const userRole = user.roles;
-            if (!shortCode && userRole.includes('SUPER_ADMIN') === -1) {
+            const userRole = user.roles || [];
+            const isSuperAdmin = Array.isArray(userRole) && userRole.includes('SUPER_ADMIN');
+            if (!shortCode && !isSuperAdmin) {
                 return res.status(RESPONSE_CODES.INVALID_REQUEST).json(createErrorResp("InvalidUrl", "Use Association login url to continue"));
             }
             let orgLink = {};
@@ -58,7 +59,11 @@ exports.loginUser = async (req, res) => {
                     deletedDate : null
                 }).select('id role').exec();
                 if (!orgLink) {
-                    return res.status(RESPONSE_CODES.NOT_FOUND).json(createErrorResp("LoginUnsuccessful", "User doesn't exist on this organization"));
+                    if (isSuperAdmin) {
+                        orgLink = { role: ['SUPER_ADMIN'] };
+                    } else {
+                        return res.status(RESPONSE_CODES.NOT_FOUND).json(createErrorResp("LoginUnsuccessful", "User doesn't exist on this organization"));
+                    }
                 }
             }
             let passwordValidity = await validatePassword(req.body.p, user.password);
@@ -69,14 +74,14 @@ exports.loginUser = async (req, res) => {
             const role = user.roles;
             const updatedUser = await User.findOneAndUpdate({ id: user.id }, { $set: { isLoggedIn: true, modifiedDate: new Date() } }, { new: true, upsert: false, useFindAndModify: false }).exec();
             const profileImageUrl = await getFileUrl(user.id, 'PROFILE_IMAGE');
-            const orgImgUrl = await getFileUrl(orgData.id, 'ORGANIZATION_IMAGE');
+            const orgImgUrl = orgData?.id ? await getFileUrl(orgData.id, 'ORGANIZATION_IMAGE') : '';
             // Regenerating token for future use
-            let orgRole = '';
+            let orgRole = isSuperAdmin ? ['SUPER_ADMIN'] : '';
             let orgId = '';
             let token = '';
-            if (orgData) {
+            if (orgData?.id) {
                 token = await generateToken({user: {id: updatedUser.id, roles: updatedUser.roles, orgId: orgData.id, timezone: orgData.timezone??'Asia/Kolkata' }});
-                orgRole = orgLink.role;
+                orgRole = isSuperAdmin ? ['SUPER_ADMIN'] : orgLink.role;
                 orgId = orgData.id;
             } else {
                 token = await generateToken({user: {id: updatedUser.id, roles: updatedUser.roles}});

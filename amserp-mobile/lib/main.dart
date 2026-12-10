@@ -82,6 +82,9 @@ class _RootGateState extends State<_RootGate> {
       return GuardianShell(session: session, onLogout: _logout);
     }
 
+    final isSuper = session.isSuperAdmin;
+    final isAdmin = session.isAdmin;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('AMSERP 2.0'),
@@ -98,17 +101,25 @@ class _RootGateState extends State<_RootGate> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.admin_panel_settings_rounded, size: 48, color: AppConfig.primary),
+                  Icon(
+                    isSuper
+                        ? Icons.shield_rounded
+                        : (isAdmin ? Icons.admin_panel_settings_rounded : Icons.lock_outline_rounded),
+                    size: 48,
+                    color: AppConfig.primary,
+                  ),
                   const SizedBox(height: 12),
                   Text(
-                    'Signed in as ${session.orgRole.isEmpty ? "Admin" : session.orgRole}',
+                    'Signed in as ${session.effectiveRoleLabel}',
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'This native mobile app is tailored for Teachers and Guardians. School Admins use the web portal (${AppConfig.webAdminUrl}).',
+                  Text(
+                    isSuper || isAdmin
+                        ? 'This native mobile app is exclusively for Teachers and Guardians. ${session.effectiveRoleLabel} management runs on the Web CMS (${AppConfig.webAdminUrl}).'
+                        : 'Your account role (${session.effectiveRoleLabel}) does not have Teacher or Guardian mobile permissions.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF4B5563)),
+                    style: const TextStyle(color: Color(0xFF4B5563)),
                   ),
                   const SizedBox(height: 18),
                   SizedBox(

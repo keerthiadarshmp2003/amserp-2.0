@@ -1,8 +1,10 @@
 import {
   AdminMenuItem,
+  GuardianMenuItem,
   MenuItem,
   TeacherMenuItem,
 } from "@/components/Utilities/MenuItem";
+import { getEffectiveRole } from "@/lib/roles";
 import RemoteDrawer from "@/components/RemoteService/RemoteDrawer";
 import store from "@/redux/store";
 import "react-image-gallery/styles/css/image-gallery.css";
@@ -97,10 +99,17 @@ function ComponentWrapper({
 }) {
   const { data: sessionData }: any = useSession();
   const router = useRouter();
-  const isAdmin = sessionData?.roles?.toString() === "SUPER_ADMIN";
-  const isTeacher =
-    sessionData?.roles?.toString() === "USER" &&
-    sessionData?.teacher?.toString() === "TEACHER";
+  const role = getEffectiveRole(sessionData);
+  const canSearchStudents =
+    role === "SUPER_ADMIN" || role === "ADMIN" || role === "TEACHER";
+  const drawerMenu =
+    role === "SUPER_ADMIN"
+      ? AdminMenuItem
+      : role === "ADMIN"
+      ? MenuItem
+      : role === "TEACHER"
+      ? TeacherMenuItem
+      : GuardianMenuItem;
   const [loading, setLoading] = useState(false);
   const students = useSelector((state: any) => state.studentStoreList.data);
   const [studentId, setStudentId] = useState<any>([]);
@@ -142,10 +151,10 @@ function ComponentWrapper({
   };
 
   useEffect(() => {
-    if (sessionData) {
+    if (sessionData && canSearchStudents) {
       getAllStudentList();
     }
-  }, [search]);
+  }, [search, canSearchStudents]);
 
   const changePage = (route: string) => {
     router.push(
@@ -170,10 +179,8 @@ function ComponentWrapper({
         ></div>
       )}
       <RemoteDrawer
-        menuItem={
-          isAdmin ? AdminMenuItem : isTeacher ? TeacherMenuItem : MenuItem
-        }
-        sessionTitle={"Spark It"}
+        menuItem={drawerMenu}
+        sessionTitle={role === "SUPER_ADMIN" ? "Spark It (Super Admin)" : "Spark It"}
         title="Spark It"
         isLoginPage={isLoginPage}
         pathname={pathname}

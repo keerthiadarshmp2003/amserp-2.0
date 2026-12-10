@@ -109,12 +109,14 @@ async function seedDemoData(db) {
   }
 
   const adminUser = await db.collection('users').findOne({ phoneNumber: '+919999999999' });
+  const superAdminUser = await db.collection('users').findOne({ phoneNumber: '+918888888888' });
   const teacherUser = await db.collection('users').findOne({ phoneNumber: '+917777777777' });
   const guardianUser = await db.collection('users').findOne({ phoneNumber: '+916666666666' });
 
   // 3. OrganizationMemberLinks
   const links = [
     { user: adminUser, role: ['ADMIN'], uId: 'LOC001' },
+    { user: superAdminUser, role: ['SUPER_ADMIN'], uId: 'SUP001' },
     { user: teacherUser, role: ['TEACHER'], uId: 'LOC002' },
     { user: guardianUser, role: ['PARENT'], uId: 'LOC003' },
   ];
