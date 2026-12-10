@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AMSERP 2.0</string>
+    <string name="title_activity_main">AMSERP 2.0</string>
+    <string name="package_name">com.sparkit.amserp</string>
+    <string name="custom_url_scheme">com.sparkit.amserp</string>
+</resources>

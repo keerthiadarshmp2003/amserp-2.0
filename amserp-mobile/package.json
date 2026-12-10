@@ -1,0 +1,21 @@
+{
+  "name": "amserp-mobile",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Capacitor Android & iOS mobile wrapper for AMSERP 2.0 School Management System",
+  "scripts": {
+    "sync": "cap sync",
+    "sync:android": "cap sync android",
+    "sync:ios": "cap sync ios",
+    "build:apk": "node build-apk.js",
+    "build:release-apk": "node build-apk.js --release"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/ios": "^6.2.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.4"
+  }
+}
