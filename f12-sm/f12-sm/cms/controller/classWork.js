@@ -131,7 +131,8 @@ exports.addClasswork = async (req, res) => {
             createdBy: req.user.id
         }
         const savedCampaign = await createCampaign(campaignArr);
-        await notifyGuardian(savedCampaign.id, studentIds.split(','), req.user.orgId, savedCampaign.item, req.user.id);
+        const studentIdList = Array.isArray(studentIds) ? studentIds : String(studentIds || '').split(',').filter(Boolean);
+        await notifyGuardian(savedCampaign.id, studentIdList, req.user.orgId, savedCampaign.item, req.user.id);
 
         return res.status(RESPONSE_CODES.CREATED).json(createSuccessResponse({
             m: "ClassWork has been created successfully",

@@ -1,40 +1,37 @@
-# AMSERP 2.0 Mobile App (Android & iOS)
+# AMSERP 2.0 Mobile App (Flutter — Android & iOS)
 
-Capacitor 6.2.4 wrapper for the live **AMSERP 2.0 School Management System** (`https://amserp-root-cms.vercel.app`).
+Native phone-first mobile application built with **Flutter 3.50.1** specifically for **Teachers** and **Guardians (Parents)** — replacing the shrunk PC web portal view with tailored mobile navigation, cards, and interactive school workflows connected directly to the live Railway backend (`https://amserp-backend-production.up.railway.app`).
 
-- **App ID:** `com.sparkit.amserp`
-- **App Name:** `AMSERP 2.0`
-- **Target Live URL:** `https://amserp-root-cms.vercel.app`
-- **Allowed Navigation Origins:**
-  - `amserp-root-cms.vercel.app`
-  - `amserp-user-cms.vercel.app`
-  - `amserp-utl-cms.vercel.app`
-  - `amserp-backend-production.up.railway.app`
+## Roles & Features
 
-## Build Android APK (Windows / macOS / Linux)
+### Teacher Mobile App (`or: TEACHER`)
+- **Home:** Assigned classes/divisions (`Grade 1 - A`), student/subject/notice counts, quick action tiles, recent notices.
+- **Attendance:** Date picker, `All Present` button, per-student `P` / `A` / `L` toggles, one-tap submit (`POST /spark-sm/mark-attendance`).
+- **Diary:** Segmented tabs for **Homework**, **Classwork**, and **Notices** with `+ Add` bottom sheets to publish directly to the division.
+- **Students & Profile:** Searchable division student directory + teacher profile & logout.
 
-Prerequisites: Node.js 24, JDK 17, Android SDK (`ANDROID_HOME`).
+### Guardian Mobile App (`or: PARENT`)
+- **Home:** Ward profile banner with multi-child switcher, quick stats (`Homework`, `Classwork`, `Attendance %`, `Fee Balance`), recent notices.
+- **Diary:** Segmented tabs for **Homework**, **Classwork**, **Notices**, and **Study Materials**.
+- **Attendance:** Month switcher (`<` / `>`), `Present` / `Late` / `Absent` counts, daily attendance list.
+- **Fees & Info:** Fee summary (`Total`, `Paid`, `Discount`, `Fine`, `Balance Due`), payment receipts, student details, and logout.
+
+## Build Android APK
 
 ```powershell
 cd amserp-mobile
-npm install
-npm run build:apk
+flutter pub get
+flutter build apk --debug
 ```
 
-Output APK: `amserp-mobile/dist/AMSERP-2.0-debug.apk` (also generated under `android/app/build/outputs/apk/debug/app-debug.apk`).
+Pre-built APK location: `amserp-mobile/dist/AMSERP-2.0.apk`.
 
 ## Build iOS App / IPA (macOS + Xcode required)
 
-The Capacitor iOS Xcode project is pre-generated under `amserp-mobile/ios/App/`.
-On a Mac with Xcode and CocoaPods installed:
+The native iOS Xcode project is pre-generated under `amserp-mobile/ios/Runner.xcworkspace`. On macOS with Xcode & CocoaPods installed:
 
 ```bash
 cd amserp-mobile
-npm install
-npm run sync:ios
-cd ios/App
-pod install
-open App.xcworkspace
+flutter pub get
+flutter build ipa
 ```
-
-Select your Apple Developer signing team in Xcode and choose **Product → Archive** to distribute or export an `.ipa`.
