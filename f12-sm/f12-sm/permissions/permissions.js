@@ -61,7 +61,6 @@ async function getUserRolesBasedOnUiRoles(uiRoles) {
                 "ORGANIZATION_CONFIG_MANAGE",
                 "CMS_CATEGORY_MANAGEMENT",
                 "CMS_HOUSE_MANAGEMENT",
-                "CMS_ROLE_MANAGEMENT",
                 "CMS_CAMPAIGN_MANAGEMENT",
                 "CMS_EMPLOYEE_MANAGEMENT",
                 "CMS_RELIGION_MANAGEMENT",

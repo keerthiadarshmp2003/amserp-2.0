@@ -86,7 +86,8 @@ module.exports = {
         './StaffList': './components/Staff/StaffList.tsx',
         './TeacherList': './components/Teacher/TeacherList.tsx',
         './GurdianList': './components/Gurdian/GurdianList.tsx',
-        './SchoolList': './components/School/SchoolList.tsx',
+        './SchoolList': './components/School/SchoolRemote.tsx',
+        './RolesList': './components/RoleManagement/RolesRemote.tsx',
       },
       shared: {
         react: { singleton: true, requiredVersion: false },

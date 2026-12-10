@@ -55,8 +55,11 @@ export function isRouteAllowedForRole(
   if (pathname === "/auth/login" || pathname.startsWith("/school/login")) {
     return true;
   }
-  if (role === "SUPER_ADMIN" || role === "ADMIN") {
+  if (role === "SUPER_ADMIN") {
     return true;
+  }
+  if (role === "ADMIN") {
+    return pathname !== "/school" && pathname !== "/role-management";
   }
   if (role === "TEACHER") {
     return (

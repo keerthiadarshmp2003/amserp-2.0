@@ -24,10 +24,12 @@ import { useSelector } from "react-redux";
 import ProfileAction from "./ProfileAction";
 import GetProfile from "../../network/api/authenticated/profile/GetProfile";
 import UpdateProfile from "../../network/api/authenticated/profile/UpdateProfile";
+import { getEffectiveRole } from "@/lib/roles";
 
 interface ProfileData {
   id: string;
   firstName: string;
+  lastName?: string;
   email: string;
   roles: string;
   profileImgUrl: string;
@@ -41,6 +43,9 @@ export default function MyProfile({
   orgId: string;
 }) {
   const dispatch = useDispatch<any>();
+  const effectiveRole = getEffectiveRole(session);
+  const canManageOrgSettings =
+    effectiveRole === "SUPER_ADMIN" || effectiveRole === "ADMIN";
   const [prefix, setPrefix] = useState<any>("");
   const [value, setValue] = useState<any>("");
   const [isInput, setIsInput] = useState(false);
@@ -135,10 +140,12 @@ export default function MyProfile({
   };
 
   const getSettingList = () => {
+    if (!session?.accessToken || !orgId || !canManageOrgSettings) return;
     dispatch(fetchSettingList({ session, orgId }));
   };
 
   const getUserInfo = async () => {
+    if (!session?.accessToken) return;
     try {
       const getUser = new GetProfile();
       let res = await getUser.fetch(session);
@@ -146,6 +153,7 @@ export default function MyProfile({
         const userData: ProfileData = {
           id: res.data.i,
           firstName: res.data.fn,
+          lastName: res.data.ln,
           email: res.data.e,
           roles: res.data.roles,
           profileImgUrl: res.data.im,
@@ -153,6 +161,7 @@ export default function MyProfile({
 
         setUserInfo(userData);
         setFirstName(userData?.firstName ?? "");
+        setLastName(userData?.lastName ?? "");
         setEmail(userData?.email ?? "");
       }
     } catch (error) {
@@ -162,19 +171,26 @@ export default function MyProfile({
 
   useEffect(() => {
     getUserInfo();
-  }, []);
+  }, [session?.accessToken]);
 
   useEffect(() => {
     getSettingList();
-  }, []);
+  }, [session?.accessToken, orgId, canManageOrgSettings]);
 
   return (
     <div className="tw-view-container rounded-[8px] min-h-[95vh] w-100vh]">
-      <RemoteBackButton title="School Profile" />
-      <div className="flex justify-between overflow-hidden ">
+      <RemoteBackButton
+        title={canManageOrgSettings ? "School Profile" : "My Profile"}
+      />
+      <div className="flex flex-col md:flex-row justify-between overflow-hidden gap-4">
         <Card
           variant="outlined"
-          sx={{ maxWidth: "700px", mr: 2, p: 2.5, borderRadius: 2 }}
+          sx={{
+            maxWidth: canManageOrgSettings ? "700px" : "820px",
+            width: "100%",
+            p: 2.5,
+            borderRadius: 2,
+          }}
         >
           <Box sx={{ mb: 1.5 }}>
             <Typography variant="subtitle1" fontWeight={600}>
@@ -186,9 +202,9 @@ export default function MyProfile({
           </Box>
           <Divider />
           <Stack
-            direction="row"
+            direction={{ xs: "column", md: "row" }}
             spacing={3}
-            sx={{ display: { xs: "none", md: "flex" }, my: 2 }}
+            sx={{ display: "flex", my: 2 }}
           >
             <Stack direction="column" spacing={1} sx={{ position: "relative" }}>
               <Box
@@ -305,6 +321,7 @@ export default function MyProfile({
             </CardActions>
           </Box>
         </Card>
+        {canManageOrgSettings && (
         <Card variant="outlined" sx={{ width: "100%", p: 2.5, borderRadius: 2 }}>
           <Box
             sx={{
@@ -410,6 +427,7 @@ export default function MyProfile({
             </Stack>
           </Stack>
         </Card>
+        )}
       </div>
     </div>
   );

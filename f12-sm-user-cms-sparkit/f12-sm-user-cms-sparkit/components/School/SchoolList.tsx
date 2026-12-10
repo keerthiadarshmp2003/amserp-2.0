@@ -38,7 +38,8 @@ import RemoteTableInstant from "../../components/RemoteService/RemoteTableInstan
 export default function SchoolList(props: SchoolProps) {
   const dispatch = useDispatch<any>();
   const rowsPerPage = 20;
-  const { data: session } = useSession();
+  const { data: hookSession } = useSession();
+  const session = (props as any)?.session ?? hookSession;
   const page = useSelector((state: any) => state.schoolStoreList.page);
   const count = useSelector((state: any) => state.schoolStoreList.count);
   const search = useSelector((state: any) => state.schoolStoreList.search);

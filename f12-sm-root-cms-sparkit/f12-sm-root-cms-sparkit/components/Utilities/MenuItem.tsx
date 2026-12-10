@@ -120,7 +120,12 @@ export const MenuItem = [
   },
 ];
 
-export const AdminMenuItem = MenuItem;
+export const AdminMenuItem = [
+  { icon: Dashboard, text: "Dashboard", url: "/" },
+  { icon: School, text: "Schools", url: "/school" },
+  { icon: Badge, text: "Role & Privileges", url: "/role-management" },
+  ...MenuItem.slice(1),
+];
 
 export const TeacherMenuItem = [
   { icon: Dashboard, text: "Dashboard", url: "/" },
