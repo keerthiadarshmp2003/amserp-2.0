@@ -24,7 +24,7 @@ exports.addNew = async (req, res) => {
         }
         const itemReq = new Role({
             id: getUuid(),
-            orgId: req.user.orgId??req.body.oi,
+            orgId: req.user?.orgId || req.body?.oi,
             name: req.body.n,
             reference: req.body.r.toUpperCase(),
             isActive: req.body.ia,
@@ -205,13 +205,12 @@ exports.modules = async (req, res) => {
     try {
 
 
-        if (req.query.s) {
-            let searchString = req.query.s.trim();
-            query.name = new RegExp(searchString, 'i');
+        const targetOrgId = req.user?.orgId || req.query?.id;
+        let orgData = targetOrgId ? await Organization.findOne({ id: targetOrgId }).select('module').exec() : null;
+        if (!orgData) {
+            orgData = await Organization.findOne({ deletedDate: null }).select('module').exec();
         }
-
-        const orgData = await Organization.findOne({ id : req.user.orgId??req.query.id }).select('module').exec();
-        const modules = orgData.module??[];
+        const modules = orgData?.module ?? [];
 
         return res.status(RESPONSE_CODES.OK).json(createSuccessResponse(modules));
 
