@@ -4,7 +4,7 @@ const { verifyAuthToken, verifyOrganizationRole} = require('../../utils/token-ut
 const router = express.Router();
 
 router.use((req, res, next) => verifyAuthToken(req, res, next));
-//router.use((req, res, next) => verifyOrganizationRole(req, res, next));
+router.use((req, res, next) => verifyOrganizationRole(req, res, next));
 
 /**
  * Get list
