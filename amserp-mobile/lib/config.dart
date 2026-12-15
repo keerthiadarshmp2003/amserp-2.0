@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppConfig {
-  static const String apiBaseUrl =
-      'https://amserp-backend-production.up.railway.app';
+  static const String apiBaseUrl = 'https://amserp-backend.vercel.app';
   static const String defaultShortCode = 'local';
   static const String webAdminUrl = 'https://amserp-root-cms.vercel.app';
 

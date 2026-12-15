@@ -1,6 +1,6 @@
 # AMSERP 2.0 Mobile App (Flutter — Android & iOS)
 
-Native phone-first mobile application built with **Flutter 3.50.1** specifically for **Teachers** and **Guardians (Parents)** — replacing the shrunk PC web portal view with tailored mobile navigation, cards, and interactive school workflows connected directly to the live Railway backend (`https://amserp-backend-production.up.railway.app`).
+Native phone-first mobile application built with **Flutter 3.50.1** specifically for **Teachers** and **Guardians (Parents)** — replacing the shrunk PC web portal view with tailored mobile navigation, cards, and interactive school workflows connected directly to the live Vercel backend (`https://amserp-backend.vercel.app`).
 
 ## Roles & Features
 
