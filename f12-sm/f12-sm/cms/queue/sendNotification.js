@@ -7,16 +7,21 @@ const { sendMessage } = require('../../modules/f12-node-user-app/utils/notificat
 
 const Queue = require('bull');
 const {getUuid} = require("../../modules/f12-node-user-app/utils/database-util");
-const notifyQueue = new Queue('notifyGuardians', {
-    redis: {
-        host: process.env.REDIS_ENDPOINT || '127.0.0.1', // Redis server address
-        port: Number(process.env.REDIS_PORT) || 6379,     // Redis server port
-        ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
-    }
-});
-notifyQueue.on('error', (error) => {
-    console.error('notifyQueue Redis error:', error.message);
-});
+const hasRedis = Boolean(process.env.REDIS_ENDPOINT) && process.env.VERCEL !== '1';
+const notifyQueue = hasRedis
+    ? new Queue('notifyGuardians', {
+        redis: {
+            host: process.env.REDIS_ENDPOINT,
+            port: Number(process.env.REDIS_PORT) || 6379,
+            ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
+        }
+    })
+    : null;
+if (notifyQueue) {
+    notifyQueue.on('error', (error) => {
+        console.error('notifyQueue Redis error:', error.message);
+    });
+}
 const BATCH_SIZE = 2;
 
 async function createCampaign(campaignArr)
@@ -39,6 +44,10 @@ async function createCampaign(campaignArr)
     return await campaignReq.save();
 }
 async function notifyGuardian(id, idArr, orgId, existItem, userId) {
+    if (!notifyQueue) {
+        console.warn('notifyQueue unavailable (no Redis configured in serverless mode)');
+        return null;
+    }
     try {
         for (let i = 0; i < idArr.length; i += BATCH_SIZE) {
             const batch = idArr.slice(i, i + BATCH_SIZE);
@@ -54,6 +63,7 @@ async function notifyGuardian(id, idArr, orgId, existItem, userId) {
 }
 
 // Background job processor
+if (notifyQueue) {
 notifyQueue.process(async (job) => {
     job.progress(42); // Update progress
 
@@ -130,6 +140,7 @@ notifyQueue.on('completed', async (job, result) => {
         console.error(`Error updating send notification on completion: ${error.message}`);
     }
 });
+}
 
 const updateCampaignItem = (student, existItem, isSent = true) => {
     const index = existItem.findIndex(j => j.id === student.id);

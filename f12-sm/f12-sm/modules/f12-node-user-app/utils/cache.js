@@ -7,8 +7,8 @@ const logger = new Logger(process.env.LOG_LEVEL);
 
 let cacheClient;
 async function initializeCache() {
-    if (process.env.IS_LOCAL_ENVIRONMENT && process.env.IS_LOCAL_ENVIRONMENT == 'true') {
-        logger.debug("Local environment setup. Hence skipping cache");
+    if ((process.env.IS_LOCAL_ENVIRONMENT && process.env.IS_LOCAL_ENVIRONMENT == 'true') || !process.env.CACHE_ENDPOINT) {
+        logger.debug("Local or cacheless environment setup. Hence skipping cache");
         return;
     }
     cacheClient = cacheManager.caching({

@@ -19,19 +19,28 @@ const {makeid} = require("../../modules/f12-node-organization-app/library/organi
 const OrganizationMemberLink = require("../../modules/f12-node-organization-app/models/OrganizationMemberLink");
 
 const Queue = require('bull');
-const importQueue = new Queue('importStudents', {
-    redis: {
-        host: process.env.REDIS_ENDPOINT || '127.0.0.1', // Redis server address
-        port: Number(process.env.REDIS_PORT) || 6379,     // Redis server port
-        ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
-    }
-});
-importQueue.on('error', (error) => {
-    console.error('importQueue Redis error:', error.message);
-});
+const hasRedis = Boolean(process.env.REDIS_ENDPOINT) && process.env.VERCEL !== '1';
+const importQueue = hasRedis
+    ? new Queue('importStudents', {
+        redis: {
+            host: process.env.REDIS_ENDPOINT,
+            port: Number(process.env.REDIS_PORT) || 6379,
+            ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
+        }
+    })
+    : null;
+if (importQueue) {
+    importQueue.on('error', (error) => {
+        console.error('importQueue Redis error:', error.message);
+    });
+}
 const BATCH_SIZE = 2;
 
 async function importStudent(id, idArr, orgId, existItem, academicData, userId) {
+    if (!importQueue) {
+        console.warn('importQueue unavailable (no Redis configured in serverless mode)');
+        return null;
+    }
     try {
         for (let i = 0; i < idArr.length; i += BATCH_SIZE) {
             const batch = idArr.slice(i, i + BATCH_SIZE);
@@ -47,6 +56,7 @@ async function importStudent(id, idArr, orgId, existItem, academicData, userId) 
 }
 
 // Background job processor
+if (importQueue) {
 importQueue.process(async (job) => {
     job.progress(42); // Update progress
 
@@ -176,6 +186,7 @@ importQueue.on('completed', async (job, result) => {
         console.error(`Error updating import document on completion: ${error.message}`);
     }
 });
+}
 
 const findOrCreateClass = async (className, academicData, orgId, userId) => {
     let classData = await Class.findOne({ name: className, deletedDate: null, academicId: academicData.id, orgId }).select('id');

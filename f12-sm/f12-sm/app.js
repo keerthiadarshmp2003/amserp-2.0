@@ -36,21 +36,71 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(bodyParser.json());
 app.use(express.static('docs'));
 if (process.env.IS_LOCAL_ENVIRONMENT === 'true') {
-    const uploadsDir = path.join(__dirname, 'uploads');
+    const uploadsDir = process.env.VERCEL === '1'
+        ? path.join('/tmp', 'uploads')
+        : path.join(__dirname, 'uploads');
     if (!fs.existsSync(uploadsDir)) {
         fs.mkdirSync(uploadsDir, { recursive: true });
     }
     app.use('/uploads', express.static(uploadsDir));
 }
 
-app.get('/health', (req, res) => {
+async function ensureDbConnected() {
+    if (mongoose.connection.readyState === 1) {
+        if (!global.__demoSeedDone && process.env.AUTO_SEED_DEMO === 'true') {
+            global.__demoSeedDone = true;
+            const { seedDemoData } = require('./seed-demo');
+            await seedDemoData(mongoose.connection.db);
+        }
+        return mongoose.connection;
+    }
+    if (!global.__mongooseConnectPromise) {
+        global.__mongooseConnectPromise = mongoose
+            .connect(process.env.DB_CONNECTION, {
+                serverSelectionTimeoutMS: 10000,
+            })
+            .then(async (conn) => {
+                console.log('Successfully connected to MongoDB');
+                if (!global.__demoSeedDone && process.env.AUTO_SEED_DEMO === 'true') {
+                    global.__demoSeedDone = true;
+                    const { seedDemoData } = require('./seed-demo');
+                    await seedDemoData(mongoose.connection.db);
+                }
+                return conn;
+            })
+            .catch((err) => {
+                global.__mongooseConnectPromise = null;
+                console.error('Connection error', err);
+                throw err;
+            });
+    }
+    return global.__mongooseConnectPromise;
+}
+
+app.get('/health', async (req, res) => {
+    let dbError = null;
+    try {
+        await ensureDbConnected();
+    } catch (err) {
+        dbError = err.message;
+    }
     res.status(200).json({
         status: 'ok',
         service: 'f12-sm-backend',
         dbState: mongoose.connection.readyState,
+        ...(dbError ? { dbError } : {}),
         localEnv: process.env.IS_LOCAL_ENVIRONMENT === 'true',
         timestamp: new Date().toISOString()
     });
+});
+
+app.use(async (req, res, next) => {
+    try {
+        await ensureDbConnected();
+        next();
+    } catch (err) {
+        res.status(503).json(createErrorResp('DatabaseUnavailable', 'Database connection failed: ' + err.message));
+    }
 });
 
 const notification = require(`./routes/notification`);
@@ -129,21 +179,13 @@ app.use('/post', postModule, (req, res) => {
     res.status(RESPONSE_CODES.UNAUTHOURIZED).json(createErrorResp("Unauthourized", "You are not authorized to access this resource - Post"));
 });*/
 
-mongoose.connect(process.env.DB_CONNECTION)
-    .then(async () => {
-        console.log('Successfully connected to MongoDB');
-        if (process.env.AUTO_SEED_DEMO === 'true' && process.env.IS_LOCAL_ENVIRONMENT === 'true') {
-            const { seedDemoData } = require('./seed-demo');
-            await seedDemoData(mongoose.connection.db);
-        }
-    })
-    .catch((err) => {
-        console.error('Connection error', err);
-    });
+if (process.env.VERCEL !== '1' && require.main === module) {
+    ensureDbConnected().catch(() => {});
+    const port = process.env.PORT || 3010;
+    app.listen(port);
+}
 
-// Invoke Server
-const port = process.env.PORT || 3010;
-app.listen(port);
+module.exports = app;
 //Send daily once
 /*nodeCron.schedule('0 0 * * *', async () => {
     console.log(`running cron job - ${new Date().toISOString()}`);
