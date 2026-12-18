@@ -16,6 +16,7 @@ import {
   Grid,
   IconButton,
   InputAdornment,
+  LinearProgress,
   Radio,
   RadioGroup,
   Stack,
@@ -130,6 +131,7 @@ export default function SystemUpdates() {
   const [modalError, setModalError] = useState("");
   const [applying, setApplying] = useState(false);
   const [githubRuns, setGithubRuns] = useState<any[]>([]);
+  const [liveTracking, setLiveTracking] = useState(false);
 
   const accessToken = session?.accessToken as string | undefined;
 
@@ -264,6 +266,7 @@ export default function SystemUpdates() {
       }
       setConfirmOpen(false);
       setPassword("");
+      setLiveTracking(true);
       toast.success(
         json?.data?.message ||
           "Super Admin password verified. Website stack update started."
@@ -275,6 +278,62 @@ export default function SystemUpdates() {
       setApplying(false);
     }
   };
+
+  const activeRun = githubRuns.find(
+    (run) => run.status === "queued" || run.status === "in_progress" || run.status === "waiting"
+  );
+  const shouldPoll = liveTracking || Boolean(activeRun);
+
+  useEffect(() => {
+    if (!shouldPoll || !accessToken) return;
+    let cancelled = false;
+    let sawInFlight = Boolean(activeRun);
+
+    const pollTimer = setInterval(async () => {
+      try {
+        const statusRes = await fetch(`${API_BASE}/user/cms/system-updates/status`, {
+          headers: {
+            "Content-Type": "application/json",
+            authorization: accessToken,
+          },
+        });
+        const statusJson = await statusRes.json().catch(() => ({}));
+        if (cancelled || !statusRes.ok || !statusJson?.success) return;
+
+        const runs: any[] = statusJson.data?.githubRuns || [];
+        setGithubRuns(runs);
+        const latest = runs[0];
+        if (!latest) return;
+
+        if (latest.status === "queued" || latest.status === "in_progress" || latest.status === "waiting") {
+          sawInFlight = true;
+        } else if (latest.status === "completed" && sawInFlight) {
+          setLiveTracking(false);
+          clearInterval(pollTimer);
+          const checkRes = await fetch(`${API_BASE}/user/cms/system-updates/check`, {
+            headers: {
+              "Content-Type": "application/json",
+              authorization: accessToken,
+            },
+          });
+          const checkJson = await checkRes.json().catch(() => ({}));
+          if (!cancelled && checkRes.ok && checkJson?.success) {
+            setData(checkJson.data);
+          }
+          if (latest.conclusion === "success") {
+            toast.success("Auto-update & builds completed! Live counts refreshed.");
+          } else {
+            toast.error(`Auto-update finished with status: ${latest.conclusion || "failed"}. Check build log.`);
+          }
+        }
+      } catch (_) {}
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(pollTimer);
+    };
+  }, [shouldPoll, accessToken, activeRun]);
 
   const term = search.trim().toLowerCase();
   const filteredStacks = (data?.stacks || [])
@@ -349,6 +408,44 @@ export default function SystemUpdates() {
       ) : (
         data && (
           <>
+            {(liveTracking || activeRun) && (
+              <Card sx={{ mb: 2.5, border: "1px solid #039C7F", backgroundColor: "#F0FDFA" }}>
+                <CardContent>
+                  <Stack
+                    direction={{ xs: "column", sm: "row" }}
+                    justifyContent="space-between"
+                    alignItems={{ xs: "flex-start", sm: "center" }}
+                    spacing={1.5}
+                    sx={{ mb: 1 }}
+                  >
+                    <Box>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#065F46" }}>
+                        Real-Time Cloud Auto-Update Running...
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {activeRun
+                          ? `GitHub Actions Run #${activeRun.id} (${activeRun.status}) — upgrading packages, building Web & Mobile APK/iOS, and redeploying Vercel. Auto-refreshing every 5s.`
+                          : "Dispatching workflow to GitHub Actions... Auto-refreshing every 5s."}
+                      </Typography>
+                    </Box>
+                    {activeRun?.url && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        href={activeRun.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        endIcon={<OpenInNew fontSize="small" />}
+                        sx={{ borderColor: "#039C7F", color: "#039C7F" }}
+                      >
+                        Live Build Log
+                      </Button>
+                    )}
+                  </Stack>
+                  <LinearProgress sx={{ borderRadius: 2, "& .MuiLinearProgress-bar": { backgroundColor: "#039C7F" } }} />
+                </CardContent>
+              </Card>
+            )}
             {data.summary.outdatedCount > 0 ? (
               <Alert
                 severity="warning"

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Update scope: safe (patch/minor) or all (includes major)"
+        description: "Update scope: safe (patch/minor) or all (includes compatible majors)"
         required: true
         default: "safe"
         type: choice
@@ -37,68 +37,18 @@ jobs:
           ref: main
           fetch-depth: 1
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
 
-      - name: Update outdated Node.js & Next.js dependencies
+      - name: Update & Verify Selected Node.js & Next.js Projects
         env:
           UPDATE_MODE: ${{ github.event.inputs.mode }}
           UPDATE_TARGETS: ${{ github.event.inputs.targets }}
         run: |
           set -e
-          TARGETS=",${UPDATE_TARGETS},"
-          NCU_FLAG="--target minor"
-          if [ "$UPDATE_MODE" = "all" ]; then
-            NCU_FLAG="--target latest"
-          fi
-
-          update_dir() {
-            local dir="$1"
-            echo "=== Updating $dir ($NCU_FLAG) ==="
-            (cd "$dir" && npx --yes npm-check-updates -u $NCU_FLAG && npm install --legacy-peer-deps)
-          }
-
-          if [[ "$TARGETS" == *",backend,"* ]]; then
-            update_dir "f12-sm/f12-sm"
-          fi
-          if [[ "$TARGETS" == *",utlCms,"* ]]; then
-            update_dir "f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit"
-          fi
-          if [[ "$TARGETS" == *",userCms,"* ]]; then
-            update_dir "f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit"
-          fi
-          if [[ "$TARGETS" == *",rootCms,"* ]]; then
-            update_dir "f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit"
-          fi
-
-      - name: Verify Backend syntax and Web Next.js production builds
-        env:
-          UPDATE_TARGETS: ${{ github.event.inputs.targets }}
-          CYPRESS_INSTALL_BINARY: "0"
-          BASE_URL: "https://amserp-root-cms.vercel.app/"
-          APIURL: "https://amserp-backend.vercel.app"
-          USER: "https://amserp-user-cms.vercel.app/"
-          UTL: "https://amserp-utl-cms.vercel.app/"
-          SHORT_CODE: "local"
-          NEXTAUTH_URL: "https://amserp-root-cms.vercel.app"
-          NEXTAUTH_SECRET: "ci-build-verification-secret"
-        run: |
-          set -e
-          TARGETS=",${UPDATE_TARGETS},"
-          if [[ "$TARGETS" == *",backend,"* ]]; then
-            node -c f12-sm/f12-sm/app.js
-          fi
-          if [[ "$TARGETS" == *",utlCms,"* ]]; then
-            (cd f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit && npm run build)
-          fi
-          if [[ "$TARGETS" == *",userCms,"* ]]; then
-            (cd f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit && npm run build)
-          fi
-          if [[ "$TARGETS" == *",rootCms,"* ]]; then
-            (cd f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit && npm run build)
-          fi
+          node .github/scripts/update-project-deps.js "$UPDATE_MODE" "$UPDATE_TARGETS"
 
       - name: Setup Java 17 for Mobile Android APK
         if: contains(format(',{0},', github.event.inputs.targets), ',mobile,')
@@ -121,13 +71,41 @@ jobs:
         run: |
           set -e
           cd amserp-mobile
+          cp pubspec.yaml pubspec.yaml.bak
+          cp pubspec.lock pubspec.lock.bak
           if [ "$UPDATE_MODE" = "all" ]; then
-            flutter pub upgrade --major-versions
+            if ! (flutter pub upgrade --major-versions && flutter analyze && flutter test); then
+              echo "Major Flutter upgrade caused issue; falling back to safe minor/patch upgrade."
+              cp pubspec.yaml.bak pubspec.yaml
+              cp pubspec.lock.bak pubspec.lock
+              flutter pub upgrade
+              flutter analyze
+              flutter test
+            fi
           else
             flutter pub upgrade
+            flutter analyze
+            flutter test
           fi
-          flutter analyze
-          flutter test
+          rm -f pubspec.yaml.bak pubspec.lock.bak
+
+          # Sync resolved minor/patch versions into pubspec.yaml constraints cleanly
+          node -e '
+            const fs = require("fs");
+            const lock = fs.readFileSync("pubspec.lock", "utf8");
+            let pub = fs.readFileSync("pubspec.yaml", "utf8");
+            for (const pkg of ["material_ui", "cupertino_icons", "http", "shared_preferences"]) {
+              const block = lock.match(new RegExp(`\\n  ${pkg}:[\\s\\S]*?\\n    version: "([^"]+)"`));
+              if (block && block[1]) {
+                pub = pub.replace(
+                  new RegExp(`(^\\s+${pkg}:\\s*)\\^?[0-9]+\\.[0-9]+\\.[0-9]+`, "m"),
+                  `$1^${block[1]}`
+                );
+              }
+            }
+            fs.writeFileSync("pubspec.yaml", pub);
+          '
+          flutter pub get
           flutter build apk --release
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/AMSERP-2.0.apk

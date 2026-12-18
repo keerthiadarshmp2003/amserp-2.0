@@ -213,17 +213,44 @@ async function loadCurrentManifest() {
     }
   }
 
-  // In serverless deployment, try reading live files from GitHub raw main, with snapshot fallback
-  const rawBase = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}`;
+  // In serverless deployment, fetch live files directly from GitHub Contents API (zero CDN lag when token set) with raw & snapshot fallback
+  const fetchLiveFile = async (repoPath) => {
+    if (process.env.GITHUB_UPDATE_TOKEN) {
+      const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${repoPath}?ref=${GITHUB_BRANCH}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch(apiUrl, {
+          headers: {
+            Authorization: `Bearer ${process.env.GITHUB_UPDATE_TOKEN}`,
+            Accept: 'application/vnd.github.raw+json',
+            'User-Agent': 'AMSERP-Stack-Monitor/1.0',
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+          signal: controller.signal,
+        });
+        if (res.ok) return await res.text();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${repoPath}`;
+    return fetchTextWithTimeout(rawUrl, 4000);
+  };
+
   try {
-    const [bPkg, rPkg, uPkg, utPkg, nvmTxt, pubTxt] = await Promise.all([
-      fetchJsonWithTimeout(`${rawBase}/f12-sm/f12-sm/package.json`, {}, 4000),
-      fetchJsonWithTimeout(`${rawBase}/f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package.json`, {}, 4000),
-      fetchJsonWithTimeout(`${rawBase}/f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package.json`, {}, 4000),
-      fetchJsonWithTimeout(`${rawBase}/f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json`, {}, 4000),
-      fetchTextWithTimeout(`${rawBase}/.nvmrc`, 4000).catch(() => fallback.nodeVersionRequired),
-      fetchTextWithTimeout(`${rawBase}/amserp-mobile/pubspec.yaml`, 4000).catch(() => ''),
+    const [bTxt, rTxt, uTxt, utTxt, nvmTxt, pubTxt] = await Promise.all([
+      fetchLiveFile('f12-sm/f12-sm/package.json'),
+      fetchLiveFile('f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package.json'),
+      fetchLiveFile('f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package.json'),
+      fetchLiveFile('f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json'),
+      fetchLiveFile('.nvmrc').catch(() => fallback.nodeVersionRequired),
+      fetchLiveFile('amserp-mobile/pubspec.yaml').catch(() => ''),
     ]);
+    const bPkg = JSON.parse(bTxt);
+    const rPkg = JSON.parse(rTxt);
+    const uPkg = JSON.parse(uTxt);
+    const utPkg = JSON.parse(utTxt);
     return {
       source: 'github-live',
       nodeVersionRequired: (nvmTxt || fallback.nodeVersionRequired).trim(),
@@ -372,6 +399,7 @@ async function writeAuditLog(entry) {
 }
 
 exports.checkStackStatus = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   try {
     const manifest = await loadCurrentManifest();
     const allNpmPkgs = [
@@ -701,6 +729,7 @@ exports.applyStackUpdates = async (req, res) => {
 };
 
 exports.getWorkflowStatus = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   try {
     const recentLogs = await getAuditLogs(15);
     let githubRuns = [];

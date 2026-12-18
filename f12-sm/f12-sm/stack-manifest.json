@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T07:48:39.892Z",
+  "generatedAt": "2026-12-18T11:04:39.097Z",
   "nodeVersionRequired": "24",
   "projects": {
     "backend": {
@@ -91,6 +91,7 @@
         "@types/node": "^20",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
+        "ajv": "^8.20.0",
         "autoprefixer": "^10.4.19",
         "cypress": "^13.14.2",
         "eslint": "^9.39.5",
@@ -130,6 +131,7 @@
         "@types/node": "^20",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
+        "ajv": "^8.20.0",
         "autoprefixer": "^10.4.19",
         "css-loader": "^7.1.5",
         "eslint": "^9.39.5",
@@ -169,6 +171,7 @@
         "@types/node": "^20",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
+        "ajv": "^8.20.0",
         "autoprefixer": "^10.4.19",
         "css-loader": "^7.1.5",
         "eslint": "^9.39.5",
