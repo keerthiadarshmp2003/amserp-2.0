@@ -34,6 +34,7 @@ import {
   Shuffle,
   Subject,
   Summarize,
+  SystemUpdateAlt,
   UploadFile,
 } from "@mui/icons-material";
 import GroupsIcon from "@mui/icons-material/Groups";
@@ -124,6 +125,7 @@ export const AdminMenuItem = [
   { icon: Dashboard, text: "Dashboard", url: "/" },
   { icon: School, text: "Schools", url: "/school" },
   { icon: Badge, text: "Role & Privileges", url: "/role-management" },
+  { icon: SystemUpdateAlt, text: "System Updates", url: "/system-updates" },
   ...MenuItem.slice(1),
 ];
 

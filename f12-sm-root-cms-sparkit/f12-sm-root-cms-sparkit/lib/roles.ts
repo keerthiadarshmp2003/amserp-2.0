@@ -59,7 +59,11 @@ export function isRouteAllowedForRole(
     return true;
   }
   if (role === "ADMIN") {
-    return pathname !== "/school" && pathname !== "/role-management";
+    return (
+      pathname !== "/school" &&
+      pathname !== "/role-management" &&
+      pathname !== "/system-updates"
+    );
   }
   if (role === "TEACHER") {
     return (

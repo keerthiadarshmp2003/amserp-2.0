@@ -2,7 +2,7 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{modules/**,permissions/**,docs/**,permission*.json,seed-demo.js}",
+      "includeFiles": "{modules/**,permissions/**,docs/**,permission*.json,seed-demo.js,stack-manifest.json}",
       "maxDuration": 30
     }
   },

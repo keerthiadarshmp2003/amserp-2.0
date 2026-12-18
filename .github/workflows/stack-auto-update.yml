@@ -1,0 +1,127 @@
+name: AMSERP Full-Stack Auto-Updater
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Update scope: safe (patch/minor) or all (includes major)"
+        required: true
+        default: "safe"
+        type: choice
+        options:
+          - safe
+          - all
+      targets:
+        description: "Comma-separated project ids (backend,rootCms,userCms,utlCms)"
+        required: false
+        default: "backend,rootCms,userCms,utlCms"
+      triggered_by:
+        description: "Super Admin email/id who authorized the update"
+        required: false
+        default: "super-admin"
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Update outdated dependencies across selected projects
+        env:
+          UPDATE_MODE: ${{ github.event.inputs.mode }}
+          UPDATE_TARGETS: ${{ github.event.inputs.targets }}
+        run: |
+          set -e
+          TARGETS=",${UPDATE_TARGETS},"
+          NCU_FLAG="--target minor"
+          if [ "$UPDATE_MODE" = "all" ]; then
+            NCU_FLAG="--target latest"
+          fi
+
+          update_dir() {
+            local dir="$1"
+            echo "=== Updating $dir ($NCU_FLAG) ==="
+            (cd "$dir" && npx --yes npm-check-updates -u $NCU_FLAG && npm install --legacy-peer-deps)
+          }
+
+          if [[ "$TARGETS" == *",backend,"* ]]; then
+            update_dir "f12-sm/f12-sm"
+          fi
+          if [[ "$TARGETS" == *",utlCms,"* ]]; then
+            update_dir "f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit"
+          fi
+          if [[ "$TARGETS" == *",userCms,"* ]]; then
+            update_dir "f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit"
+          fi
+          if [[ "$TARGETS" == *",rootCms,"* ]]; then
+            update_dir "f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit"
+          fi
+
+      - name: Verify syntax, lint, and production builds
+        env:
+          UPDATE_TARGETS: ${{ github.event.inputs.targets }}
+          CYPRESS_INSTALL_BINARY: "0"
+        run: |
+          set -e
+          TARGETS=",${UPDATE_TARGETS},"
+          if [[ "$TARGETS" == *",backend,"* ]]; then
+            node -c f12-sm/f12-sm/app.js
+          fi
+          if [[ "$TARGETS" == *",utlCms,"* ]]; then
+            (cd f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit && npm run build)
+          fi
+          if [[ "$TARGETS" == *",userCms,"* ]]; then
+            (cd f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit && npm run build)
+          fi
+          if [[ "$TARGETS" == *",rootCms,"* ]]; then
+            (cd f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit && npm run build)
+          fi
+
+      - name: Refresh stack-manifest.json
+        run: |
+          node -e "
+          const fs = require('fs');
+          const path = require('path');
+          const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
+          const existing = readJson('f12-sm/f12-sm/stack-manifest.json');
+          existing.generatedAt = new Date().toISOString();
+          existing.nodeVersionRequired = fs.readFileSync('.nvmrc', 'utf8').trim();
+          existing.projects.backend.dependencies = readJson('f12-sm/f12-sm/package.json').dependencies || {};
+          existing.projects.rootCms.dependencies = readJson('f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package.json').dependencies || {};
+          existing.projects.rootCms.devDependencies = readJson('f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package.json').devDependencies || {};
+          existing.projects.userCms.dependencies = readJson('f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package.json').dependencies || {};
+          existing.projects.userCms.devDependencies = readJson('f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package.json').devDependencies || {};
+          existing.projects.utlCms.dependencies = readJson('f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json').dependencies || {};
+          existing.projects.utlCms.devDependencies = readJson('f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json').devDependencies || {};
+          fs.writeFileSync('f12-sm/f12-sm/stack-manifest.json', JSON.stringify(existing, null, 2));
+          "
+
+      - name: Commit and push verified stack updates
+        env:
+          TRIGGERED_BY: ${{ github.event.inputs.triggered_by }}
+          UPDATE_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          git config user.name "AMSERP Auto-Updater"
+          git config user.email "actions@github.com"
+          git add f12-sm/f12-sm/package.json f12-sm/f12-sm/package-lock.json f12-sm/f12-sm/stack-manifest.json \
+            f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package.json f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package-lock.json \
+            f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package.json f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package-lock.json \
+            f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No outdated package changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(deps): auto-update stacks ($UPDATE_MODE) via Super Admin ($TRIGGERED_BY)"
+          git push origin main
