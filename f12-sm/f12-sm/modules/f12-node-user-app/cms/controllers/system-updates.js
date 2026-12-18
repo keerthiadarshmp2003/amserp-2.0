@@ -152,6 +152,16 @@ function classifyVersionDiff(currentSpec, latestVersion) {
   return { status: 'up-to-date', outdated: false, autoUpdatable: false };
 }
 
+function parsePubspecDeps(pubText, fallbackDeps = {}) {
+  const deps = { ...fallbackDeps };
+  if (!pubText) return deps;
+  for (const pkg of TRACKED_PACKAGES.mobile) {
+    const m = pubText.match(new RegExp(`^\\s+${pkg}:\\s*([^\\r\\n]+)`, 'm'));
+    if (m) deps[pkg] = m[1].trim();
+  }
+  return deps;
+}
+
 async function loadCurrentManifest() {
   const fallbackPath = path.join(global.baseDir || process.cwd(), 'stack-manifest.json');
   const fallback = fs.existsSync(fallbackPath)
@@ -166,14 +176,9 @@ async function loadCurrentManifest() {
         ? fs.readFileSync(path.join(monoRoot, '.nvmrc'), 'utf8').trim()
         : fallback.nodeVersionRequired;
       const pubspecPath = path.join(monoRoot, 'amserp-mobile', 'pubspec.yaml');
-      const mobileDeps = { ...(fallback.projects?.mobile?.dependencies || {}) };
-      if (fs.existsSync(pubspecPath)) {
-        const pub = fs.readFileSync(pubspecPath, 'utf8');
-        for (const pkg of TRACKED_PACKAGES.mobile) {
-          const m = pub.match(new RegExp(`^\\s+${pkg}:\\s*([^\\r\\n]+)`, 'm'));
-          if (m) mobileDeps[pkg] = m[1].trim();
-        }
-      }
+      const mobileDeps = fs.existsSync(pubspecPath)
+        ? parsePubspecDeps(fs.readFileSync(pubspecPath, 'utf8'), fallback.projects?.mobile?.dependencies)
+        : { ...(fallback.projects?.mobile?.dependencies || {}) };
       return {
         source: 'local-monorepo',
         nodeVersionRequired: nvmrc,
@@ -211,12 +216,13 @@ async function loadCurrentManifest() {
   // In serverless deployment, try reading live files from GitHub raw main, with snapshot fallback
   const rawBase = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}`;
   try {
-    const [bPkg, rPkg, uPkg, utPkg, nvmTxt] = await Promise.all([
+    const [bPkg, rPkg, uPkg, utPkg, nvmTxt, pubTxt] = await Promise.all([
       fetchJsonWithTimeout(`${rawBase}/f12-sm/f12-sm/package.json`, {}, 4000),
       fetchJsonWithTimeout(`${rawBase}/f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package.json`, {}, 4000),
       fetchJsonWithTimeout(`${rawBase}/f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package.json`, {}, 4000),
       fetchJsonWithTimeout(`${rawBase}/f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json`, {}, 4000),
       fetchTextWithTimeout(`${rawBase}/.nvmrc`, 4000).catch(() => fallback.nodeVersionRequired),
+      fetchTextWithTimeout(`${rawBase}/amserp-mobile/pubspec.yaml`, 4000).catch(() => ''),
     ]);
     return {
       source: 'github-live',
@@ -238,7 +244,10 @@ async function loadCurrentManifest() {
           dependencies: utPkg.dependencies || {},
           devDependencies: utPkg.devDependencies || {},
         },
-        mobile: fallback.projects.mobile,
+        mobile: {
+          ...fallback.projects.mobile,
+          dependencies: parsePubspecDeps(pubTxt, fallback.projects?.mobile?.dependencies),
+        },
       },
     };
   } catch (err) {
@@ -454,7 +463,7 @@ exports.checkStackStatus = async (req, res) => {
           latest: latest || 'Unavailable',
           status: diff.status,
           outdated: diff.outdated,
-          autoUpdatable: false,
+          autoUpdatable: diff.autoUpdatable,
           registryUrl: `https://pub.dev/packages/${pkg}`,
         };
       });
@@ -464,7 +473,7 @@ exports.checkStackStatus = async (req, res) => {
       name: mobileProject.name || 'Mobile App (Flutter)',
       path: mobileProject.path || 'amserp-mobile',
       ecosystem: 'pub',
-      autoUpdatable: false,
+      autoUpdatable: true,
       items: mobileItems,
     });
 
@@ -502,9 +511,10 @@ exports.applyStackUpdates = async (req, res) => {
   try {
     const password = req.body?.password;
     const mode = req.body?.mode === 'all' ? 'all' : 'safe';
-    const rawTargets = Array.isArray(req.body?.targets) ? req.body.targets : ['backend', 'rootCms', 'userCms', 'utlCms'];
-    const validTargets = rawTargets.filter((t) => ['backend', 'rootCms', 'userCms', 'utlCms'].includes(t));
-    const targets = validTargets.length > 0 ? validTargets : ['backend', 'rootCms', 'userCms', 'utlCms'];
+    const allowedTargets = ['backend', 'rootCms', 'userCms', 'utlCms', 'mobile'];
+    const rawTargets = Array.isArray(req.body?.targets) ? req.body.targets : allowedTargets;
+    const validTargets = rawTargets.filter((t) => allowedTargets.includes(t));
+    const targets = validTargets.length > 0 ? validTargets : allowedTargets;
 
     if (!password || typeof password !== 'string') {
       return res
@@ -624,9 +634,20 @@ exports.applyStackUpdates = async (req, res) => {
         message: `Password verified. Started local/VPS update (${mode}) for ${targets.join(', ')}.`,
       });
 
-      const targetDirs = targets.map((t) => targetDirMap[t]).filter((d) => d && fs.existsSync(d));
+      const targetDirs = targets
+        .filter((t) => t !== 'mobile')
+        .map((t) => targetDirMap[t])
+        .filter((d) => d && fs.existsSync(d));
       const cmdArgs = mode === 'all' ? 'npx --yes npm-check-updates -u && npm install --legacy-peer-deps' : 'npm update --legacy-peer-deps';
-      const fullCmd = targetDirs.map((d) => `cd "${d}" && ${cmdArgs}`).join(' && ');
+      const commands = targetDirs.map((d) => `cd "${d}" && ${cmdArgs}`);
+      if (targets.includes('mobile')) {
+        const mobileDir = path.join(monoRoot, 'amserp-mobile');
+        if (fs.existsSync(mobileDir)) {
+          const pubUpgrade = mode === 'all' ? 'flutter pub upgrade --major-versions' : 'flutter pub upgrade';
+          commands.push(`cd "${mobileDir}" && ${pubUpgrade} && flutter build apk --release`);
+        }
+      }
+      const fullCmd = commands.join(' && ');
 
       const child = spawn(fullCmd, { shell: true, detached: true, stdio: 'ignore' });
       child.on('exit', async (code) => {
@@ -696,15 +717,36 @@ exports.getWorkflowStatus = async (req, res) => {
           },
           5000
         );
-        githubRuns = (runsRes?.workflow_runs || []).map((run) => ({
-          id: run.id,
-          status: run.status,
-          conclusion: run.conclusion,
-          createdAt: run.created_at,
-          updatedAt: run.updated_at,
-          url: run.html_url,
-          actor: run.actor?.login || '',
-        }));
+        const runsList = runsRes?.workflow_runs || [];
+        githubRuns = await Promise.all(
+          runsList.map(async (run) => {
+            let artifacts = [];
+            try {
+              const artData = await fetchJsonWithTimeout(
+                `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${run.id}/artifacts`,
+                {
+                  Authorization: `Bearer ${process.env.GITHUB_UPDATE_TOKEN}`,
+                  Accept: 'application/vnd.github+json',
+                  'X-GitHub-Api-Version': '2022-11-28',
+                },
+                3500
+              );
+              artifacts = (artData?.artifacts || [])
+                .filter((a) => !a.expired)
+                .map((a) => ({ id: a.id, name: a.name, sizeInBytes: a.size_in_bytes }));
+            } catch (_) {}
+            return {
+              id: run.id,
+              status: run.status,
+              conclusion: run.conclusion,
+              createdAt: run.created_at,
+              updatedAt: run.updated_at,
+              url: run.html_url,
+              actor: run.actor?.login || '',
+              artifacts,
+            };
+          })
+        );
       } catch (err) {
         logger.warn('Could not fetch GitHub workflow runs:', err.message);
       }

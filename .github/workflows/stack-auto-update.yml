@@ -12,19 +12,23 @@ on:
           - safe
           - all
       targets:
-        description: "Comma-separated project ids (backend,rootCms,userCms,utlCms)"
+        description: "Comma-separated targets (backend,rootCms,userCms,utlCms,mobile)"
         required: false
-        default: "backend,rootCms,userCms,utlCms"
+        default: "backend,rootCms,userCms,utlCms,mobile"
       triggered_by:
         description: "Super Admin email/id who authorized the update"
         required: false
         default: "super-admin"
 
+concurrency:
+  group: stack-auto-update
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
-  update-and-verify:
+  update-and-build-web-android:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -38,7 +42,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Update outdated dependencies across selected projects
+      - name: Update outdated Node.js & Next.js dependencies
         env:
           UPDATE_MODE: ${{ github.event.inputs.mode }}
           UPDATE_TARGETS: ${{ github.event.inputs.targets }}
@@ -69,10 +73,17 @@ jobs:
             update_dir "f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit"
           fi
 
-      - name: Verify syntax, lint, and production builds
+      - name: Verify Backend syntax and Web Next.js production builds
         env:
           UPDATE_TARGETS: ${{ github.event.inputs.targets }}
           CYPRESS_INSTALL_BINARY: "0"
+          BASE_URL: "https://amserp-root-cms.vercel.app/"
+          APIURL: "https://amserp-backend.vercel.app"
+          USER: "https://amserp-user-cms.vercel.app/"
+          UTL: "https://amserp-utl-cms.vercel.app/"
+          SHORT_CODE: "local"
+          NEXTAUTH_URL: "https://amserp-root-cms.vercel.app"
+          NEXTAUTH_SECRET: "ci-build-verification-secret"
         run: |
           set -e
           TARGETS=",${UPDATE_TARGETS},"
@@ -89,11 +100,50 @@ jobs:
             (cd f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit && npm run build)
           fi
 
+      - name: Setup Java 17 for Mobile Android APK
+        if: contains(format(',{0},', github.event.inputs.targets), ',mobile,')
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Flutter SDK for Mobile Android APK
+        if: contains(format(',{0},', github.event.inputs.targets), ',mobile,')
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Upgrade Flutter packages, analyze, test, and build Android APK
+        if: contains(format(',{0},', github.event.inputs.targets), ',mobile,')
+        env:
+          UPDATE_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          set -e
+          cd amserp-mobile
+          if [ "$UPDATE_MODE" = "all" ]; then
+            flutter pub upgrade --major-versions
+          else
+            flutter pub upgrade
+          fi
+          flutter analyze
+          flutter test
+          flutter build apk --release
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/AMSERP-2.0.apk
+
+      - name: Upload Updated Android APK Artifact
+        if: contains(format(',{0},', github.event.inputs.targets), ',mobile,')
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMSERP-2.0-Android-APK
+          path: amserp-mobile/dist/AMSERP-2.0.apk
+          retention-days: 30
+
       - name: Refresh stack-manifest.json
         run: |
           node -e "
           const fs = require('fs');
-          const path = require('path');
           const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
           const existing = readJson('f12-sm/f12-sm/stack-manifest.json');
           existing.generatedAt = new Date().toISOString();
@@ -105,6 +155,11 @@ jobs:
           existing.projects.userCms.devDependencies = readJson('f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package.json').devDependencies || {};
           existing.projects.utlCms.dependencies = readJson('f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json').dependencies || {};
           existing.projects.utlCms.devDependencies = readJson('f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json').devDependencies || {};
+          const pub = fs.readFileSync('amserp-mobile/pubspec.yaml', 'utf8');
+          for (const pkg of ['material_ui', 'cupertino_icons', 'http', 'shared_preferences']) {
+            const m = pub.match(new RegExp('^\\\\s+' + pkg + ':\\\\s*([^\\\\r\\\\n]+)', 'm'));
+            if (m) existing.projects.mobile.dependencies[pkg] = m[1].trim();
+          }
           fs.writeFileSync('f12-sm/f12-sm/stack-manifest.json', JSON.stringify(existing, null, 2));
           "
 
@@ -118,10 +173,48 @@ jobs:
           git add f12-sm/f12-sm/package.json f12-sm/f12-sm/package-lock.json f12-sm/f12-sm/stack-manifest.json \
             f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package.json f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit/package-lock.json \
             f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package.json f12-sm-user-cms-sparkit/f12-sm-user-cms-sparkit/package-lock.json \
-            f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package-lock.json
+            f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package.json f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit/package-lock.json \
+            amserp-mobile/pubspec.yaml amserp-mobile/pubspec.lock
           if git diff --cached --quiet; then
-            echo "No outdated package changes to commit."
+            echo "No package manifest changes to commit."
             exit 0
           fi
           git commit -m "chore(deps): auto-update stacks ($UPDATE_MODE) via Super Admin ($TRIGGERED_BY)"
+          git pull --rebase origin main || true
           git push origin main
+
+  build-mobile-ios:
+    needs: update-and-build-web-android
+    if: contains(format(',{0},', github.event.inputs.targets), ',mobile,')
+    runs-on: macos-latest
+    steps:
+      - name: Checkout updated main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Install CocoaPods dependencies & build unsigned iOS IPA
+        run: |
+          set -e
+          cd amserp-mobile
+          flutter pub get
+          flutter build ios --release --no-codesign
+          mkdir -p dist/Payload
+          cp -R build/ios/iphoneos/Runner.app dist/Payload/Runner.app
+          cd dist
+          zip -r AMSERP-2.0-unsigned.ipa Payload
+          rm -rf Payload
+
+      - name: Upload Updated iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMSERP-2.0-iOS-Unsigned-IPA
+          path: amserp-mobile/dist/AMSERP-2.0-unsigned.ipa
+          retention-days: 30

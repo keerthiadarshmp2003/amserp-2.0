@@ -122,6 +122,7 @@ export default function SystemUpdates() {
     "rootCms",
     "userCms",
     "utlCms",
+    "mobile",
   ]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -302,9 +303,9 @@ export default function SystemUpdates() {
           <Typography variant="h5" sx={{ fontWeight: 700, color: "#1F2937" }}>
             Platform Stack Monitor & Auto-Updater
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary">
             Super Admin security console to inspect outdated technologies across
-            Backend, Web CMS modules, and Mobile App, and authorize verified full-stack updates.
+            Backend, Web CMS modules, and Mobile App (Android APK & iOS), and authorize verified full-system updates.
           </Typography>
         </Box>
         <Stack direction="row" spacing={1.5}>
@@ -327,7 +328,7 @@ export default function SystemUpdates() {
               "&:hover": { backgroundColor: "#027d66" },
             }}
           >
-            Auto-Update Entire Website
+            Auto-Update Entire Website & App
           </Button>
         </Stack>
       </Stack>
@@ -451,7 +452,7 @@ export default function SystemUpdates() {
                     <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
                       <Security sx={{ color: "#039C7F", fontSize: 20 }} />
                       <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                        Website Auto-Update Configuration
+                        Website & Mobile Auto-Update Configuration
                       </Typography>
                       <Chip
                         size="small"
@@ -486,6 +487,7 @@ export default function SystemUpdates() {
                         { id: "rootCms", label: "Main CMS Host" },
                         { id: "userCms", label: "User CMS Remote" },
                         { id: "utlCms", label: "Utilities CMS Remote" },
+                        { id: "mobile", label: "Mobile App (Android APK & iOS IPA)" },
                       ].map((target) => (
                         <FormControlLabel
                           key={target.id}
@@ -513,7 +515,7 @@ export default function SystemUpdates() {
                       whiteSpace: "nowrap",
                     }}
                   >
-                    Password & Update Website
+                    Password & Update System
                   </Button>
                 </Stack>
               </CardContent>
@@ -584,9 +586,11 @@ export default function SystemUpdates() {
                               }
                               color={outdatedInProj > 0 ? "warning" : "success"}
                             />
-                            {!proj.autoUpdatable && (
+                            {proj.id === "mobile" ? (
+                              <Chip size="small" color="info" variant="outlined" label="APK & iOS Cloud Build" />
+                            ) : !proj.autoUpdatable ? (
                               <Chip size="small" variant="outlined" label="Manual SDK Update" />
-                            )}
+                            ) : null}
                           </Stack>
                         </Stack>
 
@@ -664,6 +668,7 @@ export default function SystemUpdates() {
                         <TableCell>Run ID</TableCell>
                         <TableCell>Status</TableCell>
                         <TableCell>Conclusion</TableCell>
+                        <TableCell>APK / iOS Builds</TableCell>
                         <TableCell>Started</TableCell>
                         <TableCell align="right">Build Log</TableCell>
                       </TableRow>
@@ -674,6 +679,28 @@ export default function SystemUpdates() {
                           <TableCell>{run.id}</TableCell>
                           <TableCell>{run.status}</TableCell>
                           <TableCell>{run.conclusion || "in progress"}</TableCell>
+                          <TableCell>
+                            {Array.isArray(run.artifacts) && run.artifacts.length > 0 ? (
+                              <Stack direction="row" spacing={0.5} flexWrap="wrap">
+                                {run.artifacts.map((art: any) => (
+                                  <Chip
+                                    key={art.id || art.name}
+                                    size="small"
+                                    color="success"
+                                    label={art.name}
+                                    component="a"
+                                    href={run.url}
+                                    target="_blank"
+                                    clickable
+                                  />
+                                ))}
+                              </Stack>
+                            ) : (
+                              <Typography variant="caption" color="text.secondary">
+                                {run.status === "completed" ? "Web/Backend only" : "Building..."}
+                              </Typography>
+                            )}
+                          </TableCell>
                           <TableCell>{new Date(run.createdAt).toLocaleString()}</TableCell>
                           <TableCell align="right">
                             <Button
@@ -756,13 +783,12 @@ export default function SystemUpdates() {
       >
         <form onSubmit={handleApplyUpdates}>
           <DialogTitle sx={{ fontWeight: 700 }}>
-            Authorize Full Website Auto-Update
+            Authorize Full System Auto-Update
           </DialogTitle>
           <DialogContent>
             <Alert severity="info" sx={{ mb: 2 }}>
               This will run a <strong>{updateMode === "all" ? "Full Upgrade (including Major)" : "Safe Patch & Minor"}</strong> update
-              for: <strong>{selectedTargets.join(", ")}</strong>, verify lint &
-              production builds before publishing, and redeploy your site.
+              for: <strong>{selectedTargets.join(", ")}</strong>, verify builds (plus rebuild Android APK & iOS IPA if Mobile is selected), and deploy live services.
             </Alert>
             <Typography variant="body2" sx={{ mb: 2 }}>
               For security, enter your <strong>Super Admin password</strong> to
