@@ -6,6 +6,9 @@ if (fs.existsSync(envLocalPath)) {
 } else {
     require('dotenv/config');
 }
+if (!process.env.TZ) {
+    process.env.TZ = 'Asia/Kolkata';
+}
 global.baseDir = __dirname;
 
 const bodyParser = require('body-parser');

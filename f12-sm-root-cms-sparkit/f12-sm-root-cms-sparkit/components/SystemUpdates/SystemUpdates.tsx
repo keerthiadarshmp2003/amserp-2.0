@@ -795,7 +795,19 @@ export default function SystemUpdates() {
                         <TableRow key={run.id}>
                           <TableCell>{run.id}</TableCell>
                           <TableCell>{run.status}</TableCell>
-                          <TableCell>{run.conclusion || "in progress"}</TableCell>
+                          <TableCell
+                            sx={{
+                              fontWeight: 600,
+                              color:
+                                run.conclusion === "success"
+                                  ? "#15803D"
+                                  : run.conclusion === "failure"
+                                    ? "#B91C1C"
+                                    : "inherit",
+                            }}
+                          >
+                            {run.conclusion || "in progress"}
+                          </TableCell>
                           <TableCell>
                             {Array.isArray(run.artifacts) && run.artifacts.length > 0 ? (
                               <Stack direction="row" spacing={0.5} flexWrap="wrap">
@@ -815,7 +827,11 @@ export default function SystemUpdates() {
                               </Stack>
                             ) : (
                               <Typography variant="caption" color="text.secondary">
-                                {run.status === "completed" ? "Web/Backend only" : "Building..."}
+                                {run.status === "completed"
+                                  ? run.conclusion === "failure"
+                                    ? "Build failed (see View Run)"
+                                    : "Web/Backend only"
+                                  : "Building..."}
                               </Typography>
                             )}
                           </TableCell>
