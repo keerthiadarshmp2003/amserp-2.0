@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -132,6 +132,15 @@ export default function SystemUpdates() {
   const [applying, setApplying] = useState(false);
   const [githubRuns, setGithubRuns] = useState<any[]>([]);
   const [liveTracking, setLiveTracking] = useState(false);
+  const lastHandledCompletedRunRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const accessToken = session?.accessToken as string | undefined;
 
@@ -282,12 +291,12 @@ export default function SystemUpdates() {
   const activeRun = githubRuns.find(
     (run) => run.status === "queued" || run.status === "in_progress" || run.status === "waiting"
   );
-  const shouldPoll = liveTracking || Boolean(activeRun);
+  const activeRunId = activeRun?.id ?? null;
+  const shouldPoll = liveTracking || activeRunId !== null;
 
   useEffect(() => {
     if (!shouldPoll || !accessToken) return;
-    let cancelled = false;
-    let sawInFlight = Boolean(activeRun);
+    let sawInFlight = activeRunId !== null;
 
     const pollTimer = setInterval(async () => {
       try {
@@ -298,18 +307,25 @@ export default function SystemUpdates() {
           },
         });
         const statusJson = await statusRes.json().catch(() => ({}));
-        if (cancelled || !statusRes.ok || !statusJson?.success) return;
+        if (!mountedRef.current || !statusRes.ok || !statusJson?.success) return;
 
         const runs: any[] = statusJson.data?.githubRuns || [];
-        setGithubRuns(runs);
         const latest = runs[0];
         if (!latest) return;
 
         if (latest.status === "queued" || latest.status === "in_progress" || latest.status === "waiting") {
           sawInFlight = true;
-        } else if (latest.status === "completed" && sawInFlight) {
-          setLiveTracking(false);
-          clearInterval(pollTimer);
+          setGithubRuns(runs);
+          return;
+        }
+
+        if (
+          latest.status === "completed" &&
+          sawInFlight &&
+          lastHandledCompletedRunRef.current !== latest.id
+        ) {
+          lastHandledCompletedRunRef.current = latest.id;
+          // Fetch fresh stack counts BEFORE stopping liveTracking so cleanup does not abort refresh
           const checkRes = await fetch(`${API_BASE}/user/cms/system-updates/check`, {
             headers: {
               "Content-Type": "application/json",
@@ -317,23 +333,27 @@ export default function SystemUpdates() {
             },
           });
           const checkJson = await checkRes.json().catch(() => ({}));
-          if (!cancelled && checkRes.ok && checkJson?.success) {
+          if (!mountedRef.current) return;
+          if (checkRes.ok && checkJson?.success) {
             setData(checkJson.data);
           }
+          setGithubRuns(runs);
+          setLiveTracking(false);
           if (latest.conclusion === "success") {
             toast.success("Auto-update & builds completed! Live counts refreshed.");
           } else {
             toast.error(`Auto-update finished with status: ${latest.conclusion || "failed"}. Check build log.`);
           }
+        } else {
+          setGithubRuns(runs);
         }
       } catch (_) {}
     }, 5000);
 
     return () => {
-      cancelled = true;
       clearInterval(pollTimer);
     };
-  }, [shouldPoll, accessToken, activeRun]);
+  }, [shouldPoll, accessToken, activeRunId]);
 
   const term = search.trim().toLowerCase();
   const filteredStacks = (data?.stacks || [])
@@ -784,10 +804,11 @@ export default function SystemUpdates() {
                                     key={art.id || art.name}
                                     size="small"
                                     color="success"
-                                    label={art.name}
+                                    label={`${art.name}${art.sizeInBytes ? ` (${(art.sizeInBytes / (1024 * 1024)).toFixed(1)} MB)` : ""}`}
                                     component="a"
-                                    href={run.url}
+                                    href={`${run.url}#artifacts`}
                                     target="_blank"
+                                    rel="noreferrer"
                                     clickable
                                   />
                                 ))}

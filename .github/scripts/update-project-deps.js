@@ -8,10 +8,15 @@ const targetIds = (process.argv[3] || 'backend,rootCms,userCms,utlCms')
   .map((s) => s.trim())
   .filter(Boolean);
 
+const BACKEND_BOOT_CHECK = [
+  'node -c app.js',
+  `node -e "process.env.VERCEL='1';process.env.IS_LOCAL_ENVIRONMENT='true';process.env.MODULE_FOLDER=JSON.stringify({user:'f12-node-user-app',organization:'f12-node-organization-app',campaign:'f12-node-campaign-app'});process.env.PROJECT_NAME='f12-sm';process.env.CACHE_LOC='cache';const app=require('./api/index.js');if(typeof app!=='function')process.exit(1);console.log('BACKEND_BOOT_OK');"`,
+].join(' && ');
+
 const PROJECTS = {
   backend: {
     dir: 'f12-sm/f12-sm',
-    verifyCmd: 'node -c app.js',
+    verifyCmd: BACKEND_BOOT_CHECK,
   },
   utlCms: {
     dir: 'f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit',
@@ -23,9 +28,31 @@ const PROJECTS = {
   },
   rootCms: {
     dir: 'f12-sm-root-cms-sparkit/f12-sm-root-cms-sparkit',
-    verifyCmd: 'npm run build',
+    verifyCmd: 'npm run lint && npm run build',
   },
 };
+
+// Framework major rewrites that require manual code migration rather than unattended version bumps
+const BREAKING_MAJOR_SKIP = new Set([
+  'express',
+  'mongoose',
+  'helmet',
+  'multer',
+  'nodemailer',
+  'firebase-admin',
+  '@mui/material',
+  '@mui/icons-material',
+  '@mui/x-charts',
+  'tailwindcss',
+  'typescript',
+  'eslint',
+  'eslint-config-next',
+  'react',
+  'react-dom',
+  'next',
+  '@types/react',
+  '@types/react-dom',
+]);
 
 function run(cmd, cwd) {
   console.log(`\n$ (${cwd}) ${cmd}`);
@@ -70,8 +97,7 @@ function tryUpdateProject(id, config) {
     return;
   }
 
-  // Step 2: In "all" mode, discover major candidates and test each one safely;
-  // roll back any major package that breaks compilation/runtime syntax.
+  // Step 2: In "all" mode, test compatible non-breaking major updates per package with rollback guard
   let majorMap = {};
   try {
     const out = runCapture('npx --yes npm-check-updates --target latest --jsonUpgraded', cwd).trim();
@@ -87,11 +113,15 @@ function tryUpdateProject(id, config) {
     return;
   }
 
-  // Never auto-jump coupled React/UI/Tailwind majors blindly if incompatible; test per-package cleanly
   const pkgPath = path.join(cwd, 'package.json');
   const lockPath = path.join(cwd, 'package-lock.json');
 
   for (const [pkg, nextVer] of candidates) {
+    if (BREAKING_MAJOR_SKIP.has(pkg)) {
+      console.log(`Skipping breaking framework major in ${id}: ${pkg} -> ${nextVer} (requires manual code migration)`);
+      continue;
+    }
+
     const prevPkg = fs.readFileSync(pkgPath, 'utf8');
     const prevLock = fs.existsSync(lockPath) ? fs.readFileSync(lockPath, 'utf8') : null;
     try {
