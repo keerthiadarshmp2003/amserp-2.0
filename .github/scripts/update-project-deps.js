@@ -8,15 +8,12 @@ const targetIds = (process.argv[3] || 'backend,rootCms,userCms,utlCms')
   .map((s) => s.trim())
   .filter(Boolean);
 
-const BACKEND_BOOT_CHECK = [
-  'node -c app.js',
-  `node -e "process.env.VERCEL='1';process.env.IS_LOCAL_ENVIRONMENT='true';process.env.MODULE_FOLDER=JSON.stringify({user:'f12-node-user-app',organization:'f12-node-organization-app',campaign:'f12-node-campaign-app'});process.env.PROJECT_NAME='f12-sm';process.env.CACHE_LOC='cache';const app=require('./api/index.js');if(typeof app!=='function')process.exit(1);console.log('BACKEND_BOOT_OK');"`,
-].join(' && ');
+const verifyBackendPath = path.resolve(__dirname, 'verify-backend.js');
 
 const PROJECTS = {
   backend: {
     dir: 'f12-sm/f12-sm',
-    verifyCmd: BACKEND_BOOT_CHECK,
+    verifyCmd: `node -c app.js && node "${verifyBackendPath}"`,
   },
   utlCms: {
     dir: 'f12-sm-utilities-cms-sparkit/f12-sm-utilities-cms-sparkit',
@@ -32,7 +29,7 @@ const PROJECTS = {
   },
 };
 
-// Framework major rewrites that require manual code migration rather than unattended version bumps
+// Framework / CJS-incompatible major rewrites that require code migration rather than blind bumps
 const BREAKING_MAJOR_SKIP = new Set([
   'express',
   'mongoose',
@@ -40,6 +37,16 @@ const BREAKING_MAJOR_SKIP = new Set([
   'multer',
   'nodemailer',
   'firebase-admin',
+  'cache-manager',
+  'body-parser',
+  'node-cron',
+  'pdf-creator-node',
+  'redis',
+  'uuid',
+  'ejs',
+  'dotenv',
+  'get-video-duration',
+  'image-size',
   '@mui/material',
   '@mui/icons-material',
   '@mui/x-charts',
