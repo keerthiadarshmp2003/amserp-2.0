@@ -24,7 +24,7 @@
   "dependencies": {
     "aws-sdk": "^2.1693.0",
     "axios": "^1.22.0",
-    "bcryptjs": "^2.4.3",
+    "bcryptjs": "^3.0.3",
     "body-parser": "^1.20",
     "bull": "^4.16.5",
     "cache-manager": "^3.6.3",
