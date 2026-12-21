@@ -789,7 +789,10 @@ exports.getWorkflowStatus = async (req, res) => {
                   );
                   if (logRes.ok) {
                     const logText = await logRes.text();
-                    failureDetail = logText.split(/\r?\n/).slice(-35).join('\n');
+                    const lines = logText.split(/\r?\n/);
+                    const errIdx = lines.findIndex((l) => l.includes('##[error]Process completed with exit code'));
+                    const endIdx = errIdx > 0 ? errIdx + 1 : lines.length;
+                    failureDetail = lines.slice(Math.max(0, endIdx - 70), endIdx).join('\n');
                   }
                 }
               } catch (_) {}
