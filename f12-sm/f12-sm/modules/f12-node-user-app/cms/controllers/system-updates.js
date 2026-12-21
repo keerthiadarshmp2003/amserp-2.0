@@ -750,6 +750,7 @@ exports.getWorkflowStatus = async (req, res) => {
         githubRuns = await Promise.all(
           runsList.map(async (run) => {
             let artifacts = [];
+            let failureDetail = '';
             try {
               const artData = await fetchJsonWithTimeout(
                 `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${run.id}/artifacts`,
@@ -764,6 +765,35 @@ exports.getWorkflowStatus = async (req, res) => {
                 .filter((a) => !a.expired)
                 .map((a) => ({ id: a.id, name: a.name, sizeInBytes: a.size_in_bytes }));
             } catch (_) {}
+            if (run.conclusion === 'failure' && runsList[0]?.id === run.id) {
+              try {
+                const jobsData = await fetchJsonWithTimeout(
+                  `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${run.id}/jobs`,
+                  {
+                    Authorization: `Bearer ${process.env.GITHUB_UPDATE_TOKEN}`,
+                    Accept: 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                  },
+                  3500
+                );
+                const failedJob = (jobsData?.jobs || []).find((j) => j.conclusion === 'failure');
+                if (failedJob?.id) {
+                  const logRes = await fetch(
+                    `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/jobs/${failedJob.id}/logs`,
+                    {
+                      headers: {
+                        Authorization: `Bearer ${process.env.GITHUB_UPDATE_TOKEN}`,
+                        'User-Agent': 'AMSERP-Stack-Monitor/1.0',
+                      },
+                    }
+                  );
+                  if (logRes.ok) {
+                    const logText = await logRes.text();
+                    failureDetail = logText.split(/\r?\n/).slice(-35).join('\n');
+                  }
+                }
+              } catch (_) {}
+            }
             return {
               id: run.id,
               status: run.status,
@@ -773,6 +803,7 @@ exports.getWorkflowStatus = async (req, res) => {
               url: run.html_url,
               actor: run.actor?.login || '',
               artifacts,
+              ...(failureDetail ? { failureDetail } : {}),
             };
           })
         );
